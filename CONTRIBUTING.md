@@ -64,7 +64,7 @@ DUMMYRUN_BROWSERS=chrome bin/browser-tests all
 That runs every package whose tests open a browser, except the benchmark. That has its own
 command, under "Check the sweep against known problems" in the [engine guide](docs/ENGINE.md). For one part, use `a11y-1`, `a11y-2`, `a11y-3`, `runner` or
 `rest` in place of `all`. It ends with the tests that were skipped, most often because a tool such as lychee isn't
-installed.
+installed. If you change the script, run `bin/browser-tests-test`.
 
 | Package | What its tests cover |
 |---|---|

@@ -11,7 +11,7 @@ on:
       - go.mod
       - go.sum
       - .golangci.yml
-      - bin/browser-tests
+      - bin/browser-tests*
       - .github/workflows/engine.yml
   pull_request:
     paths:
@@ -22,7 +22,7 @@ on:
       - go.mod
       - go.sum
       - .golangci.yml
-      - bin/browser-tests
+      - bin/browser-tests*
       - .github/workflows/engine.yml
 
 permissions:
@@ -71,6 +71,8 @@ jobs:
           cmp internal/record/run-record.schema.json schema/run-record.schema.json
           cmp internal/record/run-record.v1.schema.json schema/run-record.v1.schema.json
           cmp internal/report/report.schema.json schema/report.schema.json
+      - name: The browser test script's own tests
+        run: bin/browser-tests-test
       - name: go vet
         run: go vet ./...
       - name: go test with the race detector and coverage
