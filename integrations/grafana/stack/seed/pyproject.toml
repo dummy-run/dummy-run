@@ -4,8 +4,8 @@ version = "0.1.0"
 description = "Test seeder: turns Dummy Run run records into OTLP for the local Grafana stack"
 requires-python = ">=3.12"
 dependencies = [
-  "opentelemetry-sdk==1.45.0",
-  "opentelemetry-exporter-otlp-proto-http==1.45.0",
+  "opentelemetry-sdk==1.45.3",
+  "opentelemetry-exporter-otlp-proto-http==1.45.3",
 ]
 
 [dependency-groups]
