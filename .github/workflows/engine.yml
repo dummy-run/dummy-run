@@ -11,6 +11,7 @@ on:
       - go.mod
       - go.sum
       - .golangci.yml
+      - bin/browser-pins*
       - bin/browser-tests*
       - .github/workflows/engine.yml
   pull_request:
@@ -22,19 +23,12 @@ on:
       - go.mod
       - go.sum
       - .golangci.yml
+      - bin/browser-pins*
       - bin/browser-tests*
       - .github/workflows/engine.yml
 
 permissions:
   contents: read
-
-env:
-  # The browser pins also live in internal/browsers/versions.json, which `dummyrun browsers install` reads, and in
-  # docker/Dockerfile. TestPinsMatchWorkflowAndDockerfile fails when the three differ.
-  # Chrome for Testing and the matching chromedriver, 2026-09-22.
-  CHROME_FOR_TESTING: 155.0.8059.12
-  # Firefox 157.0, released 2026-09-29.
-  FIREFOX_VERSION: "157.0"
 
 jobs:
   lint:
@@ -71,6 +65,11 @@ jobs:
           cmp internal/record/run-record.schema.json schema/run-record.schema.json
           cmp internal/record/run-record.v1.schema.json schema/run-record.v1.schema.json
           cmp internal/report/report.schema.json schema/report.schema.json
+      - name: The browser pins are recent, and the script that updates them works
+        # Old pins raise a warning here and don't fail the job. browser-pins.yml proposes newer ones each week.
+        run: |
+          bin/browser-pins-test
+          bin/browser-pins check
       - name: The browser test script's own tests
         run: bin/browser-tests-test
       - name: go vet
@@ -107,22 +106,23 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: go.sum
       - name: Install Chrome for Testing and chromedriver
-        env:
-          VERSION: ${{ env.CHROME_FOR_TESTING }}
+        # The engine's own installer checks both downloads against the hashes in internal/browsers/versions.json
+        # before it unpacks them.
         run: |
           set -euo pipefail
-          base="https://storage.googleapis.com/chrome-for-testing-public/${VERSION}/linux64"
-          curl -fsSLo chrome.zip "${base}/chrome-linux64.zip"
-          curl -fsSLo chromedriver.zip "${base}/chromedriver-linux64.zip"
-          unzip -q chrome.zip -d "$HOME/cft"
-          unzip -q chromedriver.zip -d "$HOME/cft"
-          echo "DUMMYRUN_CHROME=$HOME/cft/chrome-linux64/chrome" >> "$GITHUB_ENV"
-          echo "DUMMYRUN_CHROMEDRIVER=$HOME/cft/chromedriver-linux64/chromedriver" >> "$GITHUB_ENV"
-          "$HOME/cft/chrome-linux64/chrome" --version
-          "$HOME/cft/chromedriver-linux64/chromedriver" --version
+          export DUMMYRUN_BROWSER_CACHE="$HOME/browsers"
+          go run ./cmd/dummyrun browsers install chrome
+          dir="$DUMMYRUN_BROWSER_CACHE/$(jq -er .chrome_for_testing internal/browsers/versions.json)"
+          "$dir/chrome-linux64/chrome" --version
+          "$dir/chromedriver-linux64/chromedriver" --version
+          echo "DUMMYRUN_CHROME=$dir/chrome-linux64/chrome" >> "$GITHUB_ENV"
+          echo "DUMMYRUN_CHROMEDRIVER=$dir/chromedriver-linux64/chromedriver" >> "$GITHUB_ENV"
+      - name: Read the pinned Firefox version
+        id: pins
+        run: echo "firefox=$(jq -er .firefox internal/browsers/versions.json)" >> "$GITHUB_OUTPUT"
       - uses: browser-actions/setup-firefox@0bc507ddf224827e3b1af68e014d5e42ab93e795 # v1.7.2
         with:
-          firefox-version: ${{ env.FIREFOX_VERSION }}
+          firefox-version: ${{ steps.pins.outputs.firefox }}
       - name: Firefox version
         run: |
           firefox --version
@@ -158,22 +158,23 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: go.sum
       - name: Install Chrome for Testing and chromedriver
-        env:
-          VERSION: ${{ env.CHROME_FOR_TESTING }}
+        # The engine's own installer checks both downloads against the hashes in internal/browsers/versions.json
+        # before it unpacks them.
         run: |
           set -euo pipefail
-          base="https://storage.googleapis.com/chrome-for-testing-public/${VERSION}/linux64"
-          curl -fsSLo chrome.zip "${base}/chrome-linux64.zip"
-          curl -fsSLo chromedriver.zip "${base}/chromedriver-linux64.zip"
-          unzip -q chrome.zip -d "$HOME/cft"
-          unzip -q chromedriver.zip -d "$HOME/cft"
-          echo "DUMMYRUN_CHROME=$HOME/cft/chrome-linux64/chrome" >> "$GITHUB_ENV"
-          echo "DUMMYRUN_CHROMEDRIVER=$HOME/cft/chromedriver-linux64/chromedriver" >> "$GITHUB_ENV"
-          "$HOME/cft/chrome-linux64/chrome" --version
-          "$HOME/cft/chromedriver-linux64/chromedriver" --version
+          export DUMMYRUN_BROWSER_CACHE="$HOME/browsers"
+          go run ./cmd/dummyrun browsers install chrome
+          dir="$DUMMYRUN_BROWSER_CACHE/$(jq -er .chrome_for_testing internal/browsers/versions.json)"
+          "$dir/chrome-linux64/chrome" --version
+          "$dir/chromedriver-linux64/chromedriver" --version
+          echo "DUMMYRUN_CHROME=$dir/chrome-linux64/chrome" >> "$GITHUB_ENV"
+          echo "DUMMYRUN_CHROMEDRIVER=$dir/chromedriver-linux64/chromedriver" >> "$GITHUB_ENV"
+      - name: Read the pinned Firefox version
+        id: pins
+        run: echo "firefox=$(jq -er .firefox internal/browsers/versions.json)" >> "$GITHUB_OUTPUT"
       - uses: browser-actions/setup-firefox@0bc507ddf224827e3b1af68e014d5e42ab93e795 # v1.7.2
         with:
-          firefox-version: ${{ env.FIREFOX_VERSION }}
+          firefox-version: ${{ steps.pins.outputs.firefox }}
       - name: Firefox version
         run: |
           firefox --version

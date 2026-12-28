@@ -32,3 +32,25 @@ func TestHookAppliesTheRequestRule(t *testing.T) {
 		}
 	}
 }
+
+// TestRefusedRequestKeepsTheException checks that asking why the browser refused a request doesn't use up the one
+// sign-in request, and that the proxy lets that request through once.
+func TestRefusedRequestKeepsTheException(t *testing.T) {
+	tgt := target(t)
+	g := policy.NewGate(tgt)
+	g.Open()
+	hook := Hook(tgt, g)
+	const at = "http://127.0.0.1:9/signin"
+	if d := hook(page.Request{Method: "POST", URL: at, Refused: true}); !d.Block || d.Reason != "read-only target" {
+		t.Errorf("a refused request: %+v", d)
+	}
+	if g.Forward("POST", at) {
+		t.Error("the proxy would let through a request the hook hasn't")
+	}
+	if d := hook(page.Request{Method: "POST", URL: at, Navigation: true}); d.Block {
+		t.Errorf("the sign-in request was blocked: %+v", d)
+	}
+	if g.Forward("POST", "http://127.0.0.1:9/other") || !g.Forward("POST", at+"?next=/") || g.Forward("POST", at) {
+		t.Error("the proxy should let the sign-in request through once, and nothing else")
+	}
+}

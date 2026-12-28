@@ -8,6 +8,7 @@ import (
 
 	"github.com/dummy-run/dummy-run/internal/record"
 	"github.com/dummy-run/dummy-run/internal/selfcheck"
+	"github.com/dummy-run/dummy-run/internal/termtext"
 )
 
 var goalSection = regexp.MustCompile(`(?ms)^##\s+Goal\s*\n+(.+?)(?:\n\n|\n#|\z)`)
@@ -38,7 +39,7 @@ func (r *run) selfCheck(ctx context.Context, f *Finish) []record.SelfCheck {
 	r.usage.OutputTokens += usage.OutputTokens
 	r.usage.CachedInputTokens += usage.CachedInputTokens
 	if err != nil {
-		fmt.Fprintf(r.log, "self-check: %v; the findings are kept as they were\n", err)
+		termtext.Fprintf(r.log, "self-check: %v; the findings are kept as they were\n", err)
 	}
 	kept := f.Findings[:0:0]
 	counts := map[string]int{}
@@ -63,7 +64,7 @@ func (r *run) selfCheck(ctx context.Context, f *Finish) []record.SelfCheck {
 		kept = append(kept, ff)
 	}
 	f.Findings = kept
-	fmt.Fprintf(r.log, "self-check: %d in / %d out tokens; kept %d, rewrote %d, notes %d, dropped %d, unchecked %d\n",
+	termtext.Fprintf(r.log, "self-check: %d in / %d out tokens; kept %d, rewrote %d, notes %d, dropped %d, unchecked %d\n",
 		usage.InputTokens, usage.OutputTokens, counts[record.CheckKeep], counts[record.CheckRewrite], counts[record.CheckObservation],
 		counts[record.CheckDrop], counts[record.CheckUnchecked])
 	return decisions

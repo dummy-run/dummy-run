@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -235,8 +236,35 @@ func TestReviewSaysWhenItSkipsAVersionOneRecord(t *testing.T) {
 	}
 }
 
-func TestOneLineStripsControlCharacters(t *testing.T) {
-	if got := oneLine("a\x1b[2Jb\nc"); strings.ContainsAny(got, "\x1b\n") {
-		t.Errorf("%q", got)
+// The name of a file in a folder someone sent is their text too, and an error message repeats it.
+func TestErrorsAboutARecordAreSafeToPrint(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a\x1b[2J\u009b1m.json"), []byte("{"), 0o600); err != nil {
+		t.Skip("no such file names here: ", err)
+	}
+	for name, run := range map[string]func() int{
+		"review":   func() int { return reviewCmd([]string{"--list", dir}) },
+		"report":   func() int { return reportCmd([]string{"--runs", dir, "--out", filepath.Join(t.TempDir(), "r.html")}) },
+		"coverage": func() int { return coverageCmd([]string{"--runs", dir}) },
+	} {
+		pr, pw, err := os.Pipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		old := os.Stderr
+		os.Stderr = pw
+		code := run()
+		os.Stderr = old
+		_ = pw.Close()
+		out, err := io.ReadAll(pr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if code == 0 || !strings.Contains(string(out), ".json") {
+			t.Errorf("%s: exit %d, %q, want an error that names the file", name, code, out)
+		}
+		if strings.ContainsAny(string(out), "\x1b\u009b") {
+			t.Errorf("%s: control characters survive: %q", name, out)
+		}
 	}
 }

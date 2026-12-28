@@ -3,15 +3,19 @@
 package visual
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"image"
 	"image/draw"
 	"image/png"
+	"io/fs"
 	"math"
 	"math/bits"
 	"os"
 	"path/filepath"
+
+	"github.com/dummy-run/dummy-run/internal/safefile"
 )
 
 // Threshold is pixelmatch's colour threshold, from 0 to 1. Its default, 0.1, ignores slight shifts in colour.
@@ -39,12 +43,10 @@ var ErrUnreadable = errors.New("the earlier screenshot can't be read")
 // Compare compares the PNG at oldPath with img and returns what changed. It removes the diffPath an earlier
 // comparison left, and writes a new one when any pixel changed.
 func Compare(oldPath string, img image.Image, diffPath string) (*Change, error) {
-	f, err := os.Open(oldPath) //nolint:gosec // a file the sweep wrote in the directory you chose
-	if err != nil {
+	old, err := readPNG(oldPath)
+	if errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
-	old, err := png.Decode(f)
-	_ = f.Close()
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrUnreadable, err)
 	}
@@ -70,6 +72,28 @@ func Compare(oldPath string, img image.Image, diffPath string) (*Change, error) 
 		c.Diff = diffPath
 	}
 	return c, nil
+}
+
+// Limits on an earlier picture. The folder can come from a repository, so the file's size and the size it claims for
+// the picture are both checked before the pixels are read. A screenshot of a window is far below either.
+const (
+	maxFileBytes = 64 << 20
+	maxPixels    = 100_000_000
+)
+
+func readPNG(path string) (image.Image, error) {
+	data, err := safefile.Read(filepath.Dir(path), filepath.Base(path), maxFileBytes)
+	if err != nil {
+		return nil, err
+	}
+	head, err := png.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	if int64(head.Width)*int64(head.Height) > maxPixels {
+		return nil, fmt.Errorf("it is %d by %d pixels, over the limit of %d", head.Width, head.Height, maxPixels)
+	}
+	return png.Decode(bytes.NewReader(data))
 }
 
 func toRGBA(img image.Image) *image.RGBA {

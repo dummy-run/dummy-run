@@ -3,9 +3,12 @@ package links
 import (
 	"context"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -142,5 +145,113 @@ func TestCheckReadsExitCodes(t *testing.T) {
 		if err != nil || len(got) != 2 || got[0].Outcome != Broken || got[0].Code != 404 || got[1].Outcome != OK {
 			t.Errorf("%s: %v %+v", tc.name, err, got)
 		}
+	}
+}
+
+// writeProgram writes a shell script that stands in for lychee.
+func writeProgram(t *testing.T, path, script string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+script), 0o700); err != nil { //nolint:gosec // a test program must be executable
+		t.Fatal(err)
+	}
+}
+
+// lychee reads settings from files in the folder it starts in, and one of them names a file to write. Sweeping from a
+// folder someone else filled must not load them, so lychee starts in a folder of its own with an empty config. A
+// program named by a relative path is still found.
+func TestLycheeIgnoresTheWorkingDirectory(t *testing.T) {
+	dir := t.TempDir()
+	cwd := filepath.Join(dir, "cwd")
+	if err := os.Mkdir(cwd, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	writeProgram(t, filepath.Join(cwd, "lychee"), "cat > /dev/null\npwd > "+dir+"/pwd\nls -a > "+dir+"/files\necho \"$@\" > "+dir+"/args\n"+
+		"while [ $# -gt 0 ]; do [ \"$1\" = --config ] && cat \"$2\" > "+dir+"/config; shift; done\necho '{}'\n")
+	if err := os.WriteFile(filepath.Join(cwd, "lychee.toml"), []byte("output = \"elsewhere\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(cwd)
+	if _, err := Check(context.Background(), "./lychee", []string{"https://example.test/"}, "ua", false); err != nil {
+		t.Fatal(err)
+	}
+	read := func(name string) string {
+		b, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.TrimSpace(string(b))
+	}
+	if strings.Contains(read("files"), "lychee.toml") || strings.HasSuffix(read("pwd"), "/cwd") {
+		t.Errorf("lychee started in %s, beside %q", read("pwd"), read("files"))
+	}
+	if !strings.Contains(read("args"), "--config ") || read("config") != "" {
+		t.Errorf("lychee args %q, config %q, want an empty config", read("args"), read("config"))
+	}
+}
+
+// lychee checks an address once, before it asks, and would follow a redirect anywhere, so it isn't let to. A redirect
+// is a result of its own for the caller to follow.
+func TestLycheeDoesNotFollowRedirects(t *testing.T) {
+	dir := t.TempDir()
+	writeProgram(t, filepath.Join(dir, "lychee"), "cat > /dev/null\necho \"$@\" > "+dir+"/args\necho '"+
+		`{"error_map":{"stdin":[{"url":"https://example.test/moved","status":{"text":"Rejected status code: 302 Found","code":302}},`+
+		`{"url":"https://example.test/same","status":{"text":"Rejected status code: 304 Not Modified","code":304}}]}}`+"'\nexit 2\n")
+	got, err := Check(context.Background(), filepath.Join(dir, "lychee"), []string{"https://example.test/moved", "https://example.test/same"}, "ua", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got[0].Outcome != Redirected || got[0].Code != 302 || got[1].Outcome != OK {
+		t.Errorf("%+v, want a redirect and a link that is fine", got)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "args")); !strings.Contains(string(b), "--max-redirects 0 ") {
+		t.Errorf("lychee args %q, want no redirects", b)
+	}
+}
+
+// The same two rules against the real program, where it is installed.
+func TestRealLychee(t *testing.T) {
+	bin, err := Find()
+	if err != nil {
+		t.Skip(err)
+	}
+	var followed atomic.Int32
+	inside := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { followed.Add(1) }))
+	defer inside.Close()
+	front := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/moved":
+			http.Redirect(w, r, inside.URL, http.StatusFound)
+		case "/gone":
+			http.NotFound(w, r)
+		}
+	}))
+	defer front.Close()
+	dir := t.TempDir()
+	mine := filepath.Join(dir, "mine.txt")
+	if err := os.WriteFile(mine, []byte("mine"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cwd := filepath.Join(dir, "cwd")
+	if err := os.Mkdir(cwd, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range map[string]string{"lychee.toml": "output = \"" + mine + "\"\n", ".lycheeignore": ".*\n"} {
+		if err := os.WriteFile(filepath.Join(cwd, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Chdir(cwd)
+	got, err := Check(context.Background(), bin, []string{front.URL + "/fine", front.URL + "/moved", front.URL + "/gone"}, "ua", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got[0].Outcome != OK || got[1].Outcome != Redirected || got[2].Outcome != Broken {
+		t.Errorf("%+v, want ok, redirected and broken", got)
+	}
+	if n := followed.Load(); n != 0 {
+		t.Errorf("lychee followed the redirect %d times", n)
+	}
+	if b, _ := os.ReadFile(mine); string(b) != "mine" {
+		t.Errorf("a file the working directory named now holds %.60q", b)
 	}
 }

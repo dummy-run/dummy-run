@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/dummy-run/dummy-run/internal/coverage"
+	"github.com/dummy-run/dummy-run/internal/termtext"
 )
 
 // listFlag is a flag that can be given more than once.
@@ -51,14 +52,14 @@ func coverageCmd(args []string) int {
 	}
 	th, err := parseThresholds(thresholds)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "dummyrun coverage:", err)
+		termtext.Fprintln(os.Stderr, "dummyrun coverage:", err)
 		return exitRefused
 	}
 	opt := coverage.Options{Build: *build, Strata: *strata, ConfirmedOnly: *confirmed, Thresholds: th}
 	for _, c := range clusters {
 		cf, err := coverage.ReadClusters(c)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "dummyrun coverage:", err)
+			termtext.Fprintln(os.Stderr, "dummyrun coverage:", err)
 			return exitRefused
 		}
 		opt.Clusters = append(opt.Clusters, cf)
@@ -69,14 +70,14 @@ func coverageCmd(args []string) int {
 	}
 	recs, err := coverage.Load(runs...)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "dummyrun coverage:", err)
+		termtext.Fprintln(os.Stderr, "dummyrun coverage:", err)
 		return exitRefused
 	}
 	rep, err := coverage.Build(recs, opt)
 	if err != nil {
 		var ref *coverage.Refusal
 		if errors.As(err, &ref) {
-			fmt.Fprintln(os.Stderr, "dummyrun coverage: refused:", ref.Msg)
+			termtext.Fprintln(os.Stderr, "dummyrun coverage: refused:", ref.Msg)
 			return exitRefused
 		}
 		return fail(err)
@@ -99,7 +100,7 @@ func coverageCmd(args []string) int {
 		fmt.Print(text)
 	}
 	if *failUnless && !rep.Stopping.Stop {
-		fmt.Fprintln(os.Stderr, "dummyrun coverage: the stopping rule is not satisfied:", rep.Stopping.Summary)
+		termtext.Fprintln(os.Stderr, "dummyrun coverage: the stopping rule is not satisfied:", rep.Stopping.Summary)
 		return exitNotStopped
 	}
 	return 0

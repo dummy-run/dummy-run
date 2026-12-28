@@ -10,6 +10,7 @@ import (
 
 	"github.com/dummy-run/dummy-run/internal/access"
 	"github.com/dummy-run/dummy-run/internal/bidi"
+	"github.com/dummy-run/dummy-run/internal/egress"
 	"github.com/dummy-run/dummy-run/internal/policy"
 )
 
@@ -38,7 +39,7 @@ func TestAttachToTwoLiveBrowsers(t *testing.T) {
 			defer cancel()
 			var conns []*bidi.Conn
 			for range 2 {
-				b, err := bidi.Launch(ctx, bidi.LaunchOptions{Browser: browser, Headless: true})
+				b, err := bidi.Launch(ctx, bidi.LaunchOptions{Browser: browser, Headless: true, Egress: egress.Anything()})
 				if err != nil {
 					t.Fatalf("launch: %v", err)
 				}

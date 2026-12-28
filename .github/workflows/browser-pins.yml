@@ -1,0 +1,132 @@
+name: Browser pins
+
+# Every Tuesday this looks for a newer stable Chrome for Testing and Firefox than the ones in
+# internal/browsers/versions.json, and proposes them in a pull request. The checks on that pull request then run the
+# engine on the new browsers.
+#
+# It can't finish by itself while "Allow GitHub Actions to create and approve pull requests" is off, as it is for this
+# repository (Settings, Actions, General). It then pushes the branch and fails, with a link in the run summary that
+# opens the pull request with the form filled in. With the setting on, the workflow opens the pull request, and
+# someone with write access has to press "Approve workflows to run" on it before any check starts. If the setting is
+# greyed out, the organisation has the same one and it has to change there first.
+on:
+  schedule:
+    - cron: "0 7 * * 2"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: browser-pins
+  cancel-in-progress: false
+
+jobs:
+  look:
+    name: Look for newer browsers and hash them
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # This job downloads the browsers, so it gets no permission to write. It hashes them and never runs them.
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.update.outputs.changed }}
+      branch: ${{ steps.update.outputs.branch }}
+      title: ${{ steps.update.outputs.title }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: The current pins are recent
+        run: bin/browser-pins check
+      - name: Update the pins
+        id: update
+        run: |
+          set -euo pipefail
+          bin/browser-pins update
+          if git diff --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          chrome="$(jq -er .chrome_for_testing internal/browsers/versions.json)"
+          firefox="$(jq -er .firefox internal/browsers/versions.json)"
+          {
+            echo "changed=true"
+            echo "branch=browser-pins/chrome-${chrome}-firefox-${firefox}"
+            echo "title=Update the pinned browsers to Chrome for Testing ${chrome} and Firefox ${firefox}"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.update.outputs.changed == 'true'
+        with:
+          name: browser-pins
+          path: |
+            internal/browsers/versions.json
+            docker/Dockerfile
+            docs/INSTALL.md
+            CHANGELOG.md
+          if-no-files-found: error
+          retention-days: 7
+
+  propose:
+    name: Propose the newer browsers
+    needs: look
+    if: needs.look.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # To push the branch. The ruleset on main keeps this token from changing main.
+      pull-requests: write # To open the pull request.
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BRANCH: ${{ needs.look.outputs.branch }}
+      TITLE: ${{ needs.look.outputs.title }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: browser-pins
+      - name: Push the branch and open the pull request
+        run: |
+          set -euo pipefail
+          open="$(gh pr list --head "$BRANCH" --state all --json url,state --jq '.[0] // empty | "\(.state) \(.url)"')"
+          if [ -n "$open" ]; then
+            echo "These versions were already proposed: $open"
+            exit 0
+          fi
+          gh auth setup-git
+          if ! git ls-remote --exit-code --heads origin "$BRANCH" > /dev/null; then
+            git switch -c "$BRANCH"
+            git add internal/browsers/versions.json docker/Dockerfile docs/INSTALL.md CHANGELOG.md
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit --signoff --message "$TITLE"
+            git push origin "HEAD:refs/heads/$BRANCH"
+          fi
+          cat > "$RUNNER_TEMP/body.md" <<'BODY'
+          `bin/browser-pins update` wrote this change. It downloaded each file, checked it against the hash the vendor
+          publishes and recorded its SHA-256. The browsers haven't been run yet: the Engine, Site and Release check
+          workflows do that on this pull request, so merge it when they pass.
+
+          If the checks are waiting, press "Approve workflows to run".
+          BODY
+          if url="$(gh pr create --base main --head "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md")"; then
+            echo "Opened $url" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # The branch is there, so all that is missing is the pull request. Fail, so that GitHub tells someone.
+          encode() { jq -rn --rawfile v "$1" '$v | rtrimstr("\n") | @uri'; }
+          printf '%s' "$TITLE" > "$RUNNER_TEMP/title.txt"
+          link="$GITHUB_SERVER_URL/$GH_REPO/compare/main...$BRANCH?quick_pull=1&title=$(encode "$RUNNER_TEMP/title.txt")&body=$(encode "$RUNNER_TEMP/body.md")"
+          {
+            echo "## Open this pull request by hand"
+            echo
+            echo "The branch \`$BRANCH\` is ready, and GitHub did not let this workflow open the pull request."
+            echo "[Open it here]($link). The form is filled in."
+            echo
+            echo "The usual reason is that \"Allow GitHub Actions to create and approve pull requests\" is off in Settings, Actions, General."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::error title=Open the pull request by hand::The branch $BRANCH is ready, and this workflow may not open pull requests. The run summary has a link that opens it."
+          exit 1

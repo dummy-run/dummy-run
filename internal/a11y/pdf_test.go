@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/dummy-run/dummy-run/internal/bidi"
+	"github.com/dummy-run/dummy-run/internal/egress"
 	"github.com/dummy-run/dummy-run/internal/pdfua"
 )
 
@@ -183,18 +184,18 @@ func TestPDFRedirectIsCheckedWhenItConnects(t *testing.T) {
 		http.Redirect(w, r, "http://rebind.invalid:"+port+"/f.pdf", http.StatusFound)
 	}))
 	defer srv.Close()
-	saved := pdfLookup
+	saved := guardLookup
 	// The name passes the redirect check at a public address, then resolves to a private one when the connection is
 	// made, as a rebinding name does.
 	lookups := 0
-	pdfLookup = func(context.Context, string) ([]net.IPAddr, error) {
+	guardLookup = func(context.Context, string) ([]net.IPAddr, error) {
 		lookups++
 		if lookups == 1 {
 			return []net.IPAddr{{IP: net.ParseIP("93.184.216.34")}}, nil
 		}
 		return []net.IPAddr{{IP: net.ParseIP("127.0.0.1")}}, nil
 	}
-	defer func() { pdfLookup = saved }()
+	defer func() { guardLookup = saved }()
 	err := download(context.Background(), Config{}, srv.URL+"/away.pdf", t.TempDir()+"/f.pdf")
 	if err == nil || !strings.Contains(err.Error(), "private address") || lookups != 2 {
 		t.Errorf("want a private address refusal when it connects, got %v after %d lookups", err, lookups)
@@ -212,13 +213,13 @@ func TestPDFTransportFallsBackAndIgnoresProxyAndBaseTransport(t *testing.T) {
 		http.Redirect(w, r, "http://cdn.example:"+port+"/f.pdf", http.StatusFound)
 	}))
 	defer srv.Close()
-	savedLookup, savedDial := pdfLookup, pdfDial
-	defer func() { pdfLookup, pdfDial = savedLookup, savedDial }()
-	pdfLookup = func(context.Context, string) ([]net.IPAddr, error) {
+	savedLookup, savedDial := guardLookup, guardDial
+	defer func() { guardLookup, guardDial = savedLookup, savedDial }()
+	guardLookup = func(context.Context, string) ([]net.IPAddr, error) {
 		return []net.IPAddr{{IP: net.ParseIP("2001:4860:4860::8888")}, {IP: net.ParseIP("93.184.216.34")}}, nil
 	}
 	var tried []string
-	pdfDial = func(ctx context.Context, network, addr string) (net.Conn, error) {
+	guardDial = func(ctx context.Context, network, addr string) (net.Conn, error) {
 		tried = append(tried, addr)
 		switch {
 		case strings.HasPrefix(addr, "[2001:"):
@@ -305,7 +306,7 @@ func TestPDFCollectHasItsOwnLimit(t *testing.T) {
 		t.Run(browser, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 			defer cancel()
-			b, err := bidi.Launch(ctx, bidi.LaunchOptions{Browser: browser, Headless: true})
+			b, err := bidi.Launch(ctx, bidi.LaunchOptions{Browser: browser, Headless: true, Egress: egress.Anything()})
 			if err != nil {
 				t.Fatal(err)
 			}

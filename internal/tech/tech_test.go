@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/dummy-run/dummy-run/internal/bidi"
+	"github.com/dummy-run/dummy-run/internal/egress"
 )
 
 func TestJourneysFromCategories(t *testing.T) {
@@ -94,7 +95,7 @@ func TestDetectOnAPage(t *testing.T) {
 		t.Run(browser, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 			defer cancel()
-			b, err := bidi.Launch(ctx, bidi.LaunchOptions{Browser: browser, Headless: true})
+			b, err := bidi.Launch(ctx, bidi.LaunchOptions{Browser: browser, Headless: true, Egress: egress.Anything()})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -154,7 +155,7 @@ func TestWebappanalyzerFromEnv(t *testing.T) {
 	defer srv.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	b, err := bidi.Launch(ctx, bidi.LaunchOptions{Browser: strings.Split(os.Getenv("DUMMYRUN_BROWSERS"), ",")[0], Headless: true})
+	b, err := bidi.Launch(ctx, bidi.LaunchOptions{Browser: strings.Split(os.Getenv("DUMMYRUN_BROWSERS"), ",")[0], Headless: true, Egress: egress.Anything()})
 	if err != nil {
 		t.Fatal(err)
 	}

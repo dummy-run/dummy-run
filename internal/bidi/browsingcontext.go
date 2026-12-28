@@ -1,6 +1,9 @@
 package bidi
 
-import "context"
+import (
+	"context"
+	"fmt"
+)
 
 // ContextInfo describes one browsing context (a tab or frame).
 type ContextInfo struct {
@@ -45,6 +48,12 @@ func (c *Conn) Navigate(ctx context.Context, context, url string) (NavigateResul
 	err := c.Call(ctx, "browsingContext.navigate", map[string]any{
 		"context": context, "url": url, "wait": "complete",
 	}, &out)
+	if err != nil {
+		// The browser knows only that its proxy failed. The proxy knows why.
+		if why := c.WhyFailed(url); why != "" {
+			err = fmt.Errorf("could not connect: %s: %w", why, err)
+		}
+	}
 	return out, err
 }
 

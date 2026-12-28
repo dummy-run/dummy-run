@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/dummy-run/dummy-run/internal/bidi"
+	"github.com/dummy-run/dummy-run/internal/egress"
 	"github.com/dummy-run/dummy-run/internal/page"
 )
 
@@ -106,7 +107,7 @@ func TestTools(t *testing.T) {
 				}
 			}
 			octx, cancel := context.WithTimeout(ctx, 90*time.Second)
-			p, err := page.Open(octx, page.Options{Browser: browser, Headless: true, Width: 1200, Height: 800,
+			p, err := page.Open(octx, page.Options{Browser: browser, Egress: egress.Anything(), Headless: true, Width: 1200, Height: 800,
 				UserAgent: "ToolsTest/1 DummyRun/test", Hosts: []string{"127.0.0.1"}, RequestHook: hook})
 			cancel()
 			if err != nil {
@@ -318,6 +319,8 @@ func TestTools(t *testing.T) {
 	}
 }
 
+// contextOf is the tab that shows the test page. A browser's first tab may still be open, and its address differs
+// between versions: about:blank, or chrome://browser/content/blanktab.html from Firefox 162, which refuses scripts.
 func contextOf(t *testing.T, p *page.Page) string {
 	t.Helper()
 	tree, err := p.Browser().Conn.GetTree(context.Background())
@@ -325,7 +328,7 @@ func contextOf(t *testing.T, p *page.Page) string {
 		t.Fatal(err)
 	}
 	for _, c := range tree {
-		if c.URL != "about:blank" {
+		if strings.HasPrefix(c.URL, "http://127.0.0.1:") {
 			return c.Context
 		}
 	}

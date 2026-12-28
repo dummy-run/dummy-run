@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/dummy-run/dummy-run/internal/bidi"
+	"github.com/dummy-run/dummy-run/internal/egress"
 )
 
 func TestTextScalePrefs(t *testing.T) {
@@ -102,7 +103,7 @@ func TestTextScaleInBrowser(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 			defer cancel()
 			size := func(scale int) map[string]float64 {
-				opts, err := bidi.WithTextScale(bidi.LaunchOptions{Browser: name, Headless: true}, scale)
+				opts, err := bidi.WithTextScale(bidi.LaunchOptions{Browser: name, Headless: true, Egress: egress.Anything()}, scale)
 				if err != nil {
 					t.Fatal(err)
 				}

@@ -14,6 +14,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"github.com/dummy-run/dummy-run/internal/childenv"
 )
 
 // VnuVersion is the Nu HTML Checker release the container image ships and the docs name.
@@ -69,6 +71,7 @@ func Check(ctx context.Context, vnu string, docs ...string) ([][]Message, error)
 	}
 	var out, stderr bytes.Buffer
 	cmd := exec.CommandContext(ctx, vnu, args...) //nolint:gosec // vnu is the program the user chose // nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command -- the path comes from DUMMYRUN_VNU or PATH, never from a page
+	cmd.Env = childenv.Clean()
 	cmd.Stdout, cmd.Stderr = &out, &stderr
 	if err := cmd.Run(); err != nil {
 		return nil, fmt.Errorf("html check: vnu: %w: %s", err, firstLine(stderr.String()))

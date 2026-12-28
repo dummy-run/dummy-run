@@ -2,7 +2,6 @@ package a11y
 
 import (
 	"context"
-	"encoding/json"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -10,6 +9,7 @@ import (
 
 	"github.com/dummy-run/dummy-run/internal/bidi"
 	"github.com/dummy-run/dummy-run/internal/journey"
+	"github.com/dummy-run/dummy-run/internal/onetab"
 )
 
 // continueWith sends on a request a tab's guard lets through. With preview access it adds the access headers,
@@ -41,6 +41,8 @@ func guardTab(ctx context.Context, conn *bidi.Conn, cx string, cfg Config, allow
 // closed as soon as it opens, so it can't take focus from the page under test.
 type openedTabs struct {
 	stopped atomic.Int32
+	// conn knows of refusals that are still on their way.
+	conn *bidi.Conn
 	// opened counts the tabs pages opened, each closed as soon as it appeared.
 	opened atomic.Int32
 	// pending counts the decisions and closes still under way, so a page's count can wait for them.
@@ -51,7 +53,10 @@ type openedTabs struct {
 // guardOpenedTabs holds every request in the browser and answers the ones no other guard holds. With preview access
 // those are held by the access interception too, which leaves them to this one: see access.Attach.
 func guardOpenedTabs(ctx context.Context, conn *bidi.Conn, cfg Config, allowed func(string) (bool, string)) (*openedTabs, error) {
-	g := &openedTabs{}
+	g := &openedTabs{conn: conn}
+	// What the browser's own guard or the engine's proxy refused never reaches an interception. In Chrome that is every
+	// write, from the sweep's own tabs too.
+	g.off = append(g.off, conn.OnRefused(func(bidi.Refusal) { g.stopped.Add(1) }))
 	var id atomic.Value
 	id.Store("")
 	g.off = append(g.off, conn.OnBeforeRequestSent(func(e bidi.BeforeRequestSent) {
@@ -90,28 +95,16 @@ func guardOpenedTabs(ctx context.Context, conn *bidi.Conn, cfg Config, allowed f
 			_ = cfg.Access.Continue(cctx, conn, e)
 		}()
 	}))
-	g.off = append(g.off, conn.OnEvent("browsingContext.contextCreated", func(_ string, params json.RawMessage) {
-		var c struct {
-			Context        string `json:"context"`
-			Parent         string `json:"parent"`
-			OriginalOpener string `json:"originalOpener"`
-		}
-		if json.Unmarshal(params, &c) != nil || c.Parent != "" || c.OriginalOpener == "" {
-			return
-		}
-		g.opened.Add(1)
-		g.pending.Add(1)
-		go func() {
-			defer g.pending.Add(-1)
-			cctx, cancel := context.WithTimeout(context.Background(), bidi.DefaultTimeout)
-			defer cancel()
-			_ = conn.CloseContext(cctx, c.Context)
-		}()
-	}))
-	if err := conn.Subscribe(ctx, []string{"network.beforeRequestSent", "browsingContext.contextCreated"}); err != nil {
+	if err := conn.Subscribe(ctx, []string{"network.beforeRequestSent"}); err != nil {
 		g.close()
 		return nil, err
 	}
+	off, err := onetab.CloseOpened(ctx, conn, func() { g.opened.Add(1); g.pending.Add(1) }, func() { g.pending.Add(-1) })
+	if err != nil {
+		g.close()
+		return nil, err
+	}
+	g.off = append(g.off, off)
 	in, err := conn.AddInterceptPhases(ctx, nil, "beforeRequestSent")
 	if err != nil {
 		g.close()
@@ -121,7 +114,8 @@ func guardOpenedTabs(ctx context.Context, conn *bidi.Conn, cfg Config, allowed f
 	return g, nil
 }
 
-// Stopped is how many requests from the tabs the page opened were failed.
+// Stopped is how many requests from the tabs the page opened were failed, and how many the browser's guard or the
+// engine's proxy refused in any tab or worker.
 func (g *openedTabs) Stopped() int {
 	if g == nil {
 		return 0
@@ -144,7 +138,7 @@ func (g *openedTabs) settle(wait time.Duration) {
 		return
 	}
 	deadline := time.Now().Add(wait)
-	for g.pending.Load() > 0 && time.Now().Before(deadline) {
+	for (g.pending.Load() > 0 || g.conn.RefusalsPending()) && time.Now().Before(deadline) {
 		time.Sleep(20 * time.Millisecond)
 	}
 }

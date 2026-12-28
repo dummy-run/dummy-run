@@ -35,6 +35,8 @@ type Conn struct {
 	closed      chan struct{}
 	readErr     error
 	onceErr     sync.Once
+	// guard is set by Launch once the browser enforces the egress rules.
+	guard *guard
 }
 
 // Dial opens a connection to url and starts reading frames.

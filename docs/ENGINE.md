@@ -459,7 +459,8 @@ git clone https://github.com/enthec/webappanalyzer
 DUMMYRUN_WEBAPPANALYZER="$PWD/webappanalyzer" dummyrun run ...
 ```
 
-Next to the record, `report.md` holds the persona's own report. `steps.jsonl` holds the full observation for
+Next to the record, `report.md` holds the persona's own report as a block quote, then the problems and events the
+harness logged. A model wrote that report, so its links, pictures and HTML are shown as text. `steps.jsonl` holds the full observation for
 each step, including the page text, so a reviewer can check the persona's quotes.
 
 Every request to the target carries a `baggage` header with the run and persona IDs. It also gets a
@@ -587,6 +588,10 @@ line holds the time and the reviewer, plus the fingerprint, the verdict and the 
 finding with its run ID, finding ID and earlier severity and title. If writing the log fails, the records have
 already changed and the command tells you. The tool never deletes a line from the log.
 
+The records may have come from someone else, so the log has to be an ordinary file in that folder. If
+`review-log.jsonl` is a link, or anything else that isn't an ordinary file, the command says so and changes no
+record. It also ignores a `steps.jsonl` or a screenshot that is a link.
+
 Version 1 records have no fingerprint and no review fields. The command skips them and says so.
 
 ### Reports and exports
@@ -598,8 +603,8 @@ lines. [TELEMETRY.md](TELEMETRY.md) explains what a repeat does.
 
 ## Read-only policy
 
-Set `"read_only": true` in the target file to stop a run sending anything but reads. The engine intercepts
-every request the browser makes. A request to an allowed host with any method other than GET, HEAD or OPTIONS
+Set `"read_only": true` in the target file to stop a run sending anything but reads. The engine checks every
+request the browser makes, whether a page, a worker or a closing tab sends it. A request to an allowed host with any method other than GET, HEAD or OPTIONS
 fails as a network error before it leaves the browser. The step that caused it gets a note such as
 `blocked: POST https://example.test/subscribe (read-only target)`. A write to a host outside `allowed_hosts`
 fails the same way, read-only or not. The only exception is the sign-in request, described under [Sign in](#sign-in).
@@ -620,10 +625,40 @@ an IPv4 address. It holds even for a local target. If your app loads assets from
 in `allowed_hosts`. The run's trace headers go only to the target's own origins. Allowed subresources aren't
 noted on the step.
 
-The address check runs once when the request starts, so it can't stop a name that later points somewhere else
-(DNS rebinding). Frames from other hosts are refused for that reason, since a frame runs with its own origin. A
-script on the page itself can't read a response from another host unless that host allows it. Run the engine on
-a network that blocks the browser from internal addresses if a page you test might try.
+Every connection the browser makes goes through a small proxy inside the engine, `localhost` included. The proxy
+looks the name up, checks the address and connects to that same address, so a name that later points somewhere
+else (DNS rebinding) can't get round the check. A public host in `allowed_hosts` that starts to resolve to an
+internal address during a run is refused too. The step says why, for example
+`blocked: connection to https://assets.example.test:443/ (a private or local address)`. An https connection shows
+the proxy only its host and port, so a note about one names no path.
+
+If you reach the web through a proxy of your own, set `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY`, or `ALL_PROXY`.
+The engine's proxy goes through yours, over `http`, `https` or `socks5`. The browser no longer reads the proxy
+settings of your operating system, including a PAC file, so set the variables if you relied on those.
+
+A WebSocket may connect only to `allowed_hosts`. On a read-only target it still connects there, because many
+sites show nothing without it. The messages on it aren't checked, so a site that takes changes over a WebSocket can
+still be changed. Use `socket_events` in a [block list](#block-list) for socket.io events, or list the socket's path
+in `requests` to refuse the connection.
+
+WebRTC calls, WebTransport and HTTP/3 can't connect in either browser. In Chrome, a request to a host that refuses HTTP/2 while the connection is being set up is refused too, unless the host is in `allowed_hosts`. Signing in with the browser's own account
+chooser (FedCM) is off too, so a site that offers it shows its ordinary sign-in button. When a page's console shows
+that it tried to use something the test turned off, the step lists that with the requests the test blocked.
+
+Workers follow the same rules as the page. Two things differ:
+
+- In Firefox, service workers are off on a read-only target. A site that needs one to show its pages won't show
+  them there. Use Chrome for such a site.
+- Firefox doesn't show the engine a shared or service worker's requests, and older versions of Chrome, such as 155,
+  don't show it a shared worker's. Those requests don't carry the headers for a
+  [protected preview](#protected-previews), and over https they aren't checked against robots.txt.
+
+A persona has one tab. A link or form that names a new window, such as `target="_blank"`, opens in that tab, and
+the persona can go back from there. `window.open` for a new window returns null. If it was given an address, the step
+notes it, so the persona knows the site tried.
+
+A feature that stops working because the engine refused a request isn't the site's fault. The step lists the
+request as blocked, and the browser's own errors about it are left out of the page's errors.
 
 The engine judges a request by its method, so a GET that changes state in your app still goes through. If
 signing out is a GET link, list its path in `signin.block_paths`.
@@ -673,11 +708,13 @@ A rule's `path` starts with `/`. A segment of `*` matches exactly one segment th
 last segment matches one or more. A segment can also use the other wildcards of Go's `path.Match`, such as `?`.
 The match ignores case, the query string, a trailing slash and doubled slashes. It reads a percent-encoded
 character as the character it stands for, so `/api/%74ickets` matches `/api/tickets`, as most servers would
-route it. A percent-encoded slash, `%2F`, stays inside its segment. A matching request fails before it leaves the browser, and its step gets a note such as
+route it. A percent-encoded slash, `%2F`, stays inside its segment. For a request that only the browser's
+guard sees, such as a worker's, the engine is stricter: any path that spells a plain letter or digit as a percent
+code is refused, for the methods your rules name. A matching request fails before it leaves the browser, and its step gets a note such as
 `blocked: POST https://app.example.test/api/support/tickets (the target's block list)`.
 
-A WebSocket is one HTTP request that opens the connection, and then messages, which the browser's network
-interception doesn't see. So the engine filters socket.io events inside the page instead. A script it adds to
+A WebSocket is one HTTP request that opens the connection, and then messages, which the engine's network checks
+don't see. So the engine filters socket.io events inside the page instead. A script it adds to
 every document before the page's own scripts drops an event whose name matches `socket_events`, and lets
 everything else through. In `socket_events`, `*` matches any run of characters except `/`, and `?` matches one
 character. Names are case-sensitive, as in socket.io. The filter reads the event forms socket.io sends: plain
@@ -692,8 +729,8 @@ request when the engine decides whether a finding is about the test's limits (se
 The socket.io filter has limits:
 
 - It runs in the page, so a page that wanted to could get round it. It stops the persona's clicks sending
-  what you listed. It can't contain a hostile page. The HTTP rules work in the browser's network layer,
-  so the page can't get round them.
+  what you listed. It can't contain a hostile page. The rules in `requests` work outside
+  the page, so the page can't get round them.
 - It doesn't cover sockets opened from a web worker or a service worker, raw WebSocket messages that aren't
   socket.io, or long-polling under Engine.IO 3 (socket.io 2). A rule for a path still applies to those
   requests.
@@ -889,8 +926,9 @@ control.
 
 On a read-only target the sign-in POST would be blocked, so the policy makes one exception. While the engine
 signs in by form, it lets through exactly one request: the one `allow_request` declares, matched by method and
-URL. A second matching request is blocked, and so is every other write. Hosts outside `allowed_hosts` stay
-blocked. The exception ends before the persona's first step and never reopens, so if the persona finds the
+URL. A second matching request is blocked, and so is every other write. An older Chrome, such as 155, leaves one
+case out of the engine's sight: while the engine signs in, a shared worker of your own site could send that same
+request over https more than once. Hosts outside `allowed_hosts` stay blocked. The exception ends before the persona's first step and never reopens, so if the persona finds the
 login form and posts it, that's blocked like any other write. Only targets with a `signin` block get the
 exception.
 
@@ -994,6 +1032,9 @@ dummyrun run ... --header-env 'x-vercel-protection-bypass:VERCEL_AUTOMATION_BYPA
 - The values are read from the environment when the run starts. A missing or empty variable stops the run
   before the browser opens, and the error names the variable. A secret written into the target file is refused
   with an error that tells you to name a variable instead. The error never repeats the secret.
+- The browser, and any checker the engine starts, gets only the environment variables it needs to run, such as
+  `PATH` and the locale, and for a checker your proxy settings. API keys, cloud identities and test logins stay
+  with the engine. On Linux the engine also stops other programs of the same user reading its environment.
 - The engine never writes a secret into the run record, the log, the screenshots, the telemetry or an error.
   A page can still expose a secret if the site echoes it. The record has an optional `preview_access`
   block. It was added in schema version 2. It holds the methods used and the header names, nothing else:
@@ -1033,7 +1074,8 @@ requested.
 With `run`, a request to the target's origin for a disallowed path is blocked by the same interception as the
 read-only policy. The step notes it as `blocked: GET https://example.test/admin (robots.txt disallows DummyRun)`.
 `/robots.txt` itself is always allowed. Other hosts in `allowed_hosts` aren't covered, because their robots.txt
-files aren't read. If the start page is disallowed, which includes a site-wide `Disallow: /`, the run stops
+files aren't read. Nor are some requests workers make, as
+[Read-only policy](#read-only-policy) explains. If the start page is disallowed, which includes a site-wide `Disallow: /`, the run stops
 before the browser starts. The record has the outcome `blocked` and an `outcome_reason`, and the command exits
 with status 3.
 
@@ -1074,7 +1116,11 @@ dummyrun a11y --browser chrome --sitemap https://example.com/sitemap.xml \
 - Protected previews. `--basic-auth-env USER_ENV:PASS_ENV` and `--header-env 'Name:ENV'` get the sweep past Basic auth or a bypass header, as [Protected previews](#protected-previews) describes.
 - Writes. The browser the sweep opens sends nothing but GET and HEAD, in its own tabs, in the tab Lighthouse
   loads the page in and in any tab a page opens. A request a page's script sends with any other method, such as a form
-  or an API call made as the page loads or when a check presses a control, fails before it leaves the browser. With
+  or an API call made as the page loads or when a check presses a control, fails before it leaves the browser. That
+  holds for a worker's requests and a new window's too. A WebSocket opens only to the sites of the pages you sweep, on any
+  of their subdomains. As in a [run](#read-only-policy), the browser's connections go through the engine's proxy. A page on a public site can't
+  load anything from an internal address. A sweep of a private site can, so one sweep can't hold both kinds: give the
+  public and the private pages to separate sweeps. With
   `--respect-robots`, no tab loads a page that robots.txt disallows either. A page can't open a window of its own:
   `window.open` does nothing and returns null, and a form, link or `<base>` that names a new window is sent to the
   page's own tab, where the guard decides it. That holds when the page's own script sets the target as the link is
@@ -1087,14 +1133,14 @@ dummyrun a11y --browser chrome --sitemap https://example.com/sitemap.xml \
   put right, so its links and forms stay in the page's tab, and it stays closed. A few gaps are left, all in the
   instant between that last guard and the press. One is a root in markup written with `document.write` after the
   load. Another is a frame the page adds then. The last is markup the page passes as Trusted Types, which the guard
-  can't rewrite. In Chrome, a link or form inside one of these could still reach a new window. Chrome never reports
-  the first request of a new tab to the guard, so without the one-tab rules a form sent to a new window would arrive. A tab that opens all the same is closed at once, so
-  it can't take focus from the page under test. GET and HEAD still go through, so a site that changes data on a GET
+  can't rewrite. A link or form inside one of these could still open a new window, though a write it sends is refused.
+  A tab that opens all the same is closed at once, so it can't take focus from the page under test. GET and HEAD still go through, so a site that changes data on a GET
   can still be changed. Each page's `requests_stopped` counts what was stopped while the page was tested. The
   journeys' tab isn't counted. The failure probe's `failure_probe.stopped` counts the requests it failed for their
   method. A page load that robots.txt refused there isn't counted.
 - Pages. Give URLs, a sitemap or both. A sitemap index is followed one level down. `--rebase URL` moves every
-  sitemap address onto another origin, so you can test a local copy of a site from its live sitemap.
+  sitemap address onto another origin, so you can test a local copy of a site from its live sitemap. Without it, pages
+  that a public sitemap lists on a private network are left out, and the sweep says how many.
 - Rules. The axe-core rules tagged WCAG 2.0, 2.1 and 2.2 at levels A and AA, plus axe's best-practice rules.
   A rule that has none of those WCAG level tags, such as `region` or `heading-order`, is advice: its results go
   to each page's `advice` list and the summary's `advice_nodes`, never to `violations`, and they never fail the
@@ -1308,7 +1354,8 @@ If DIR already holds a snapshot for the page and setting, the sweep compares the
 line for each page with the lines that changed. Then the new snapshot replaces the old one. Each file name comes
 from the page's address and setting, with a short hash, such as `example.com_shop--chrome_desktop_light-1a2b3c4d.yaml`.
 With `--repeat`, only the first repeat compares and writes the snapshots, so the comparison is always with the
-sweep before and never with an earlier repeat. A change is never a failure. A new button or a renamed heading may be just what you meant to ship, so read the
+sweep before and never with an earlier repeat. DIR may come from a repository, so an earlier snapshot that is a
+link, or isn't an ordinary file, is not read, and `aria_snapshot_error` says so. A change is never a failure. A new button or a renamed heading may be just what you meant to ship, so read the
 changes and decide.
 
 ```sh
@@ -1659,7 +1706,8 @@ window sizes and schemes.
 The sweep reports a broken link as advice with the rule ID `dummyrun-broken-link`. A link is broken when it answers
 with an error status such as 404 or 500, or can't be reached at all. Skipped, refused and timed-out links aren't
 broken. Its detail gives the URL and the status code when there is one, such as
-`https://example.com/old: HTTP 404 (Rejected status code: 404 Not Found)`. It never fails the sweep. Some sites
+`https://example.com/old: HTTP 404 (Rejected status code: 404 Not Found)`. A link that redirects is judged by where
+it ends up, so a redirect to a page that works is fine, and one to a missing page is broken. It never fails the sweep. Some sites
 turn automated checkers away with 401, 403, 429 or 999 while the page works in a browser. Those count in
 `links_refused`. A link that doesn't answer in time counts in `links_timed_out`: lychee waits 20 seconds, and the
 browser, for links behind preview access, waits 15. `links_checked` counts every link looked at. That includes the
@@ -1671,12 +1719,21 @@ never gets your preview credentials. With [preview access](#protected-previews) 
 sweeping, the same scheme and host, are checked from inside the browser instead, which already holds them, and
 lychee only gets the rest. The browser counts a redirect as an answer and doesn't follow it.
 
+lychee doesn't follow redirects either. When it reports one, the sweep follows it itself, up to 10 redirects in 20
+seconds, and checks each address as it connects. A redirect to an app, such as `myapp:`, counts as an answer. So does
+any redirect when `HTTP_PROXY` or `HTTPS_PROXY` covers the link, because the proxy then makes the connection and the
+sweep can't check the address.
+
+lychee starts in an empty folder with an empty config. A `lychee.toml` or `.lycheeignore` in the folder you run the
+sweep from has no effect.
+
 A page decides where its links point, so a link to `localhost`, to `169.254.169.254` or to another address on a
 private network would have the checker visit the machine it runs on or the network around it. Those links are
 skipped, both by the sweep, which looks up each host first, and by lychee with `--exclude-all-private`. They're
 checked only when every URL you sweep is itself on `localhost` or a private address, as when you sweep a site on
-your own machine. With `--respect-robots`, a link to a page that robots.txt disallows is skipped too, and isn't
-fetched. The sweep looks for `lychee` on your `PATH`, or the program `DUMMYRUN_LYCHEE` names. The container
+your own machine. A link that redirects to a private address is skipped as well, even then, unless the link has been
+on the private network from the start. With `--respect-robots`, a link to a page that robots.txt disallows is skipped
+too, and isn't fetched. Neither is a page like that at the end of a redirect. The sweep looks for `lychee` on your `PATH`, or the program `DUMMYRUN_LYCHEE` names. The container
 image includes lychee 0.24.2. Without it, the rest of the sweep still runs and each page says why its links weren't
 checked.
 
@@ -1796,7 +1853,8 @@ different from last time. For each page and setting, the sweep takes a picture o
 loaded and, with `--consent`, once the cookie banner is answered. Without `--consent` the banner stays in the
 picture, so a banner that differs between loads shows as changed pixels, and `--mask` can cover it. It compares that picture with the one the last sweep left in `DIR`, then
 puts the new picture in its place. The first sweep has nothing to compare with, so each result says `first`. So
-does a sweep whose earlier picture can't be read, and the new picture replaces it. With `--repeat`, only the
+does a sweep whose earlier picture can't be read, and the new picture replaces it. A link counts as one that can't be
+read, and so does a picture of more than 100 million pixels. With `--repeat`, only the
 first repeat compares and keeps its picture, so the comparison is always with the sweep before and never with an
 earlier repeat.
 

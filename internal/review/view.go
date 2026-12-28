@@ -1,32 +1,18 @@
 package review
 
 import (
-	"bufio"
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
-	"unicode"
 
 	"github.com/dummy-run/dummy-run/internal/record"
+	"github.com/dummy-run/dummy-run/internal/safefile"
+	"github.com/dummy-run/dummy-run/internal/termtext"
 )
-
-// clean makes text from a model or a page safe to print: control characters, which could carry
-// terminal escape sequences, become spaces. Newlines and tabs stay.
-func clean(s string) string {
-	return strings.Map(func(r rune) rune {
-		if r == '\n' || r == '\t' {
-			return r
-		}
-		if unicode.IsControl(r) {
-			return ' '
-		}
-		return r
-	}, s)
-}
 
 // stepExtra is what steps.jsonl holds about a step that the record does not.
 type stepExtra struct {
@@ -40,15 +26,15 @@ type stepExtra struct {
 }
 
 // readExtras reads <dir>/<run id>/steps.jsonl, which the runner writes next to the record. A missing
-// or damaged file gives fewer details and no error: the record alone is enough to review.
+// or damaged file gives fewer details and no error: the record alone is enough to review. The folder can come from
+// someone else, so a link in it isn't followed.
 func readExtras(recordPath, runID string) map[int]stepExtra {
 	out := map[int]stepExtra{}
-	f, err := os.Open(filepath.Join(filepath.Dir(recordPath), runID, "steps.jsonl")) //nolint:gosec // beside the record the user named
+	data, err := safefile.Read(filepath.Dir(recordPath), filepath.Join(runID, "steps.jsonl"), record.MaxRecordBytes)
 	if err != nil {
 		return out
 	}
-	defer func() { _ = f.Close() }()
-	dec := json.NewDecoder(bufio.NewReader(f))
+	dec := json.NewDecoder(bytes.NewReader(data))
 	for {
 		var e stepExtra
 		if err := dec.Decode(&e); err != nil {
@@ -86,21 +72,22 @@ func plural(n int, noun string) string {
 	return fmt.Sprintf("%d %ss", n, noun)
 }
 
-// screenshotPath returns the screenshot file for a step, or "" when the run saved none.
+// screenshotPath returns the screenshot file for a step, or "" when the run saved none. A file is found only when it
+// is a regular file inside the record's folder, so the reviewer is never sent to open something else.
 func screenshotPath(recordPath, runID string, s record.Step) (path string, found bool) {
 	dir := filepath.Dir(recordPath)
 	cands := []string{}
 	if s.Screenshot != "" {
-		cands = append(cands, filepath.Join(dir, s.Screenshot))
+		cands = append(cands, s.Screenshot)
 	}
-	cands = append(cands, filepath.Join(dir, runID, "screens", fmt.Sprintf("%03d.png", s.N)))
+	cands = append(cands, filepath.Join(runID, "screens", fmt.Sprintf("%03d.png", s.N)))
 	for _, c := range cands {
-		if _, err := os.Stat(c); err == nil {
-			return c, true
+		if safefile.Check(dir, c) == nil {
+			return filepath.Join(dir, c), true
 		}
 	}
 	if s.Screenshot != "" {
-		return cands[0], false
+		return filepath.Join(dir, s.Screenshot), false
 	}
 	return "", false
 }
@@ -110,11 +97,12 @@ func Render(w io.Writer, g *Group) {
 	lead := g.Lead()
 	f, rec := lead.Finding, lead.Record
 	pending := len(g.Pending())
-	p := func(format string, a ...any) { fmt.Fprintf(w, format+"\n", a...) }
+	// Every argument is printed as one safe line: the record's words can come from a page or from someone else.
+	p := func(format string, a ...any) { termtext.Fprintf(w, format+"\n", a...) }
 
 	p("%s  %s  evidence: %s  class: %s", f.Severity, f.Kind, f.Evidence, f.Class)
-	p("  %s", clean(f.Title))
-	p("  fingerprint %s  route %s  locus %s  symptom %s", g.Fingerprint, clean(f.Route), clean(f.Locus), clean(f.Symptom))
+	p("  %s", f.Title)
+	p("  fingerprint %s  route %s  locus %s  symptom %s", g.Fingerprint, f.Route, f.Locus, f.Symptom)
 	p("  persona %s (%s)  scenario %s  run %s", rec.Persona.ID, rec.Persona.Role, rec.Scenario.ID, rec.ID)
 	if len(g.Occurrences) > 1 {
 		p("  %s of this problem in all. One verdict covers the %d still pending. The others:", plural(len(g.Occurrences), "finding"), pending)
@@ -141,16 +129,16 @@ func Render(w io.Writer, g *Group) {
 		}
 		action := s.Action
 		if s.Target != "" {
-			action += " " + clean(s.Target)
+			action += " " + s.Target
 		}
 		p("    step %d  %s", n, action)
 		p("      saw: %s", observation(s))
 		if s.Note != "" {
-			p("      persona said: %s", clean(s.Note))
+			p("      persona said: %s", s.Note)
 		}
 		if x, ok := extras[n]; ok && x.Page != nil {
 			if x.Page.Focus != nil {
-				p("      focus: %s %q", clean(x.Page.Focus.Role), clean(x.Page.Focus.Name))
+				p("      focus: %s %q", x.Page.Focus.Role, x.Page.Focus.Name)
 			} else {
 				p("      focus: none")
 			}

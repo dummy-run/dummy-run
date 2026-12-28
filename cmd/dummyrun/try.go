@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
-	"unicode"
 
 	"github.com/dummy-run/dummy-run/casts"
 	"github.com/dummy-run/dummy-run/internal/cast"
@@ -21,6 +20,7 @@ import (
 	"github.com/dummy-run/dummy-run/internal/provider"
 	"github.com/dummy-run/dummy-run/internal/record"
 	"github.com/dummy-run/dummy-run/internal/runner"
+	"github.com/dummy-run/dummy-run/internal/termtext"
 )
 
 const tryUsage = `Usage:
@@ -122,11 +122,11 @@ func tryCmd(args []string) int {
 	}
 	tgt, err := tryTarget(target)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "dummyrun try:", err)
+		termtext.Fprintln(os.Stderr, "dummyrun try:", err)
 		return 2
 	}
 	if tgt.Auth, err = preview.auth(nil); err != nil {
-		fmt.Fprintln(os.Stderr, "dummyrun try:", err)
+		termtext.Fprintln(os.Stderr, "dummyrun try:", err)
 		return 2
 	}
 	if *out == "" {
@@ -141,7 +141,7 @@ func tryCmd(args []string) int {
 	}
 	persona, scenario, cleanup, err := tryPlanned(ctx, tgt, p, *steps)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Could not plan a visit for this site (%v), so the visitor looks around instead.\n", err)
+		termtext.Fprintf(os.Stderr, "Could not plan a visit for this site (%v), so the visitor looks around instead.\n", err)
 		persona, scenario, cleanup, err = tryPersona()
 	}
 	if err != nil {
@@ -290,26 +290,26 @@ func tryPersona() (*cast.Persona, cast.Scenario, func(), error) {
 
 // tryReport prints what the run found and where it is saved.
 func tryReport(w interface{ Write([]byte) (int, error) }, rec *record.Record, recordPath, outDir string) {
-	fmt.Fprintf(w, "\n%s: %d steps, %d findings.\n", rec.Outcome, len(rec.Steps), len(rec.Findings))
+	termtext.Fprintf(w, "\n%s: %d steps, %d findings.\n", rec.Outcome, len(rec.Steps), len(rec.Findings))
 	if rec.Outcome != record.OutcomeCompleted && rec.OutcomeReason != "" {
-		fmt.Fprintf(w, "%s\n", plainText(rec.OutcomeReason))
+		termtext.Fprintf(w, "%s\n", rec.OutcomeReason)
 	}
 	for i, f := range rec.Findings {
-		fmt.Fprintf(w, "  %d. [%s] %s", i+1, plainText(f.Severity), plainText(f.Title))
+		termtext.Fprintf(w, "  %d. [%s] %s", i+1, f.Severity, f.Title)
 		if len(f.Steps) > 0 {
-			fmt.Fprintf(w, " (step %s)", joinInts(f.Steps))
+			termtext.Fprintf(w, " (step %s)", joinInts(f.Steps))
 		}
-		fmt.Fprintln(w)
+		termtext.Fprintln(w)
 	}
 	if len(rec.Findings) == 0 {
-		fmt.Fprintln(w, "  The visitor found nothing to report.")
+		termtext.Fprintln(w, "  The visitor found nothing to report.")
 	}
 	runDir := filepath.Join(outDir, rec.ID)
-	fmt.Fprintf(w, "\nThe visitor's own report: %s\n", filepath.Join(runDir, "report.md"))
-	fmt.Fprintf(w, "Screenshots of every step: %s\n", filepath.Join(runDir, "screens"))
-	fmt.Fprintf(w, "The run record: %s\n", recordPath)
+	termtext.Fprintf(w, "\nThe visitor's own report: %s\n", filepath.Join(runDir, "report.md"))
+	termtext.Fprintf(w, "Screenshots of every step: %s\n", filepath.Join(runDir, "screens"))
+	termtext.Fprintf(w, "The run record: %s\n", recordPath)
 	if len(rec.Findings) > 0 {
-		fmt.Fprintf(w, "\nEvery finding starts as pending. Check each against its screenshots, then confirm or reject it: dummyrun review %s\n", outDir)
+		termtext.Fprintf(w, "\nEvery finding starts as pending. Check each against its screenshots, then confirm or reject it: dummyrun review %s\n", outDir)
 	}
 }
 
@@ -319,16 +319,4 @@ func joinInts(n []int) string {
 		s[i] = fmt.Sprint(v)
 	}
 	return strings.Join(s, ", ")
-}
-
-// plainText makes text from the model safe to print on a terminal. A page can steer the model into writing
-// escape sequences, which could move the cursor, rewrite earlier lines or set the window title. Control
-// characters become spaces.
-func plainText(s string) string {
-	return strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
-			return ' '
-		}
-		return r
-	}, s)
 }

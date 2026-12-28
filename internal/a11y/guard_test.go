@@ -15,7 +15,9 @@ import (
 
 	"github.com/dummy-run/dummy-run/internal/access"
 	"github.com/dummy-run/dummy-run/internal/bidi"
+	"github.com/dummy-run/dummy-run/internal/egress"
 	"github.com/dummy-run/dummy-run/internal/lighthouse"
+	"github.com/dummy-run/dummy-run/internal/onetab"
 	"github.com/dummy-run/dummy-run/internal/policy"
 )
 
@@ -361,7 +363,7 @@ func TestComparisonTabKeepsToRobots(t *testing.T) {
 }
 
 // TestFormToNewWindowSendsNoWrite sweeps pages whose button sends a POST form somewhere other than its own frame,
-// with the keyboard checks on. Chrome never reports a new tab's first request to the interception, so a form that
+// with the keyboard checks on. Some Chromes don't report a new tab's first request to the interception, so a form that
 // names a new window must stay in the guarded tab, where it fails like any other write. Each page reports the target
 // the form ended up with, so the test sees where the script sent it: a new window becomes _self, and a frame on the
 // page, a sibling frame included, keeps its name. The formdata page names the new window only from a listener that
@@ -571,7 +573,7 @@ func TestOpenedTabsAreCounted(t *testing.T) {
 		t.Run(browser, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 			defer cancel()
-			b, err := bidi.Launch(ctx, bidi.LaunchOptions{Browser: browser, Headless: true})
+			b, err := bidi.Launch(ctx, bidi.LaunchOptions{Browser: browser, Headless: true, Egress: egress.Anything()})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -832,12 +834,12 @@ func TestRootBuiltAfterTheScanStaysInTab(t *testing.T) {
 					mu.Unlock()
 					ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 					defer cancel()
-					b, err := bidi.Launch(ctx, bidi.LaunchOptions{Browser: browser, Headless: true})
+					b, err := bidi.Launch(ctx, bidi.LaunchOptions{Browser: browser, Headless: true, Egress: egress.Anything()})
 					if err != nil {
 						t.Fatal(err)
 					}
 					defer b.Close()
-					if err := keepToOneTab(ctx, b.Conn); err != nil {
+					if err := onetab.Keep(ctx, b.Conn, nil); err != nil {
 						t.Fatal(err)
 					}
 					opened, err := guardOpenedTabs(ctx, b.Conn, Config{}, allowed)
@@ -860,7 +862,7 @@ func TestRootBuiltAfterTheScanStaysInTab(t *testing.T) {
 					if err := b.Conn.MoveMouse(ctx, cx, 100, 120); err != nil {
 						t.Fatal(err)
 					}
-					if err := guardClosedRoots(ctx, b.Conn, cx); err != nil {
+					if err := onetab.GuardClosedRoots(ctx, b.Conn, cx); err != nil {
 						t.Fatal(err)
 					}
 					root := `<shop-panel style="display:block;position:absolute;inset:0"><template shadowrootmode="closed">` + html + `</template></shop-panel>`
@@ -914,12 +916,12 @@ func TestRootBuiltAfterTheScanStaysInTab(t *testing.T) {
 		t.Run(browser+"/markup", func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 			defer cancel()
-			b, err := bidi.Launch(ctx, bidi.LaunchOptions{Browser: browser, Headless: true})
+			b, err := bidi.Launch(ctx, bidi.LaunchOptions{Browser: browser, Headless: true, Egress: egress.Anything()})
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer b.Close()
-			if err := keepToOneTab(ctx, b.Conn); err != nil {
+			if err := onetab.Keep(ctx, b.Conn, nil); err != nil {
 				t.Fatal(err)
 			}
 			cx, err := b.Conn.CreateContext(ctx)
@@ -1000,12 +1002,12 @@ func TestRootBuiltAfterTheScanStaysInTab(t *testing.T) {
 		t.Run(browser+"/trusted-types", func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 			defer cancel()
-			b, err := bidi.Launch(ctx, bidi.LaunchOptions{Browser: browser, Headless: true})
+			b, err := bidi.Launch(ctx, bidi.LaunchOptions{Browser: browser, Headless: true, Egress: egress.Anything()})
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer b.Close()
-			if err := keepToOneTab(ctx, b.Conn); err != nil {
+			if err := onetab.Keep(ctx, b.Conn, nil); err != nil {
 				t.Fatal(err)
 			}
 			cx, err := b.Conn.CreateContext(ctx)

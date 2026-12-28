@@ -8,6 +8,7 @@ import (
 	"os"
 
 	"github.com/dummy-run/dummy-run/internal/confidence"
+	"github.com/dummy-run/dummy-run/internal/termtext"
 )
 
 func calibrateCmd(args []string) int { return calibrateTo(args, os.Stdout) }
@@ -61,7 +62,7 @@ command. To check a table against findings it was not built from, pass them with
 		for _, p := range labels {
 			l, err := confidence.ReadLabels(p)
 			if err != nil {
-				fmt.Fprintln(os.Stderr, "dummyrun calibrate:", err)
+				termtext.Fprintln(os.Stderr, "dummyrun calibrate:", err)
 				return exitRefused
 			}
 			built = append(built, l...)
@@ -71,18 +72,18 @@ command. To check a table against findings it was not built from, pass them with
 	if *table != "" {
 		var err error
 		if t, err = confidence.ReadTable(*table); err != nil {
-			fmt.Fprintln(os.Stderr, "dummyrun calibrate:", err)
+			termtext.Fprintln(os.Stderr, "dummyrun calibrate:", err)
 			return exitRefused
 		}
 	}
 	if *outTable != "" {
 		data, err := t.Marshal()
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "dummyrun calibrate:", err)
+			termtext.Fprintln(os.Stderr, "dummyrun calibrate:", err)
 			return 1
 		}
 		if err := os.WriteFile(*outTable, data, 0o600); err != nil {
-			fmt.Fprintln(os.Stderr, "dummyrun calibrate:", err)
+			termtext.Fprintln(os.Stderr, "dummyrun calibrate:", err)
 			return 1
 		}
 	}
@@ -92,7 +93,7 @@ command. To check a table against findings it was not built from, pass them with
 		for _, p := range eval {
 			l, err := confidence.ReadLabels(p)
 			if err != nil {
-				fmt.Fprintln(os.Stderr, "dummyrun calibrate:", err)
+				termtext.Fprintln(os.Stderr, "dummyrun calibrate:", err)
 				return exitRefused
 			}
 			check = append(check, l...)
@@ -105,13 +106,13 @@ command. To check a table against findings it was not built from, pass them with
 	md := confidence.Evaluate(t, check).Markdown()
 	if *report == "" {
 		if _, err := io.WriteString(stdout, md); err != nil {
-			fmt.Fprintln(os.Stderr, "dummyrun calibrate: write the report:", err)
+			termtext.Fprintln(os.Stderr, "dummyrun calibrate: write the report:", err)
 			return 1
 		}
 		return 0
 	}
 	if err := os.WriteFile(*report, []byte(md), 0o600); err != nil {
-		fmt.Fprintln(os.Stderr, "dummyrun calibrate:", err)
+		termtext.Fprintln(os.Stderr, "dummyrun calibrate:", err)
 		return 1
 	}
 	return 0

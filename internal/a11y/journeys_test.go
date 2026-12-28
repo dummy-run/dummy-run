@@ -89,7 +89,7 @@ func TestSummaryListsJourneyErrors(t *testing.T) {
 	var b strings.Builder
 	rep.WriteSummary(&b)
 	out := b.String()
-	for _, want := range []string{"JOURNEYS https://example.com/a (chrome/desktop/light): load[2K failed", "journeys not tried on 1 pages"} {
+	for _, want := range []string{"JOURNEYS https://example.com/a (chrome/desktop/light): load [2K failed", "journeys not tried on 1 pages"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("summary lacks %q:\n%s", want, out)
 		}

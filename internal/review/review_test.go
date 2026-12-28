@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode"
 
 	"github.com/dummy-run/dummy-run/internal/record"
 )
@@ -488,9 +489,9 @@ func TestOrderedRoundTrip(t *testing.T) {
 	}
 }
 
-func TestRenderShowsTheEvidenceAndStripsControlCharacters(t *testing.T) {
+func TestRenderShowsTheEvidence(t *testing.T) {
 	dir := copyExamples(t)
-	// Give the run a screenshot, a steps.jsonl line and a hostile title.
+	// Give the run a screenshot and a steps.jsonl line.
 	runDir := filepath.Join(dir, "2026-10-16-lin-contributor-004", "screens")
 	if err := os.MkdirAll(runDir, 0o750); err != nil {
 		t.Fatal(err)
@@ -512,9 +513,6 @@ func TestRenderShowsTheEvidenceAndStripsControlCharacters(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in:\n%s", want, got)
 		}
-	}
-	if c := clean("a\x1b[31mred\x07\x00b\ttab\n"); strings.ContainsAny(c, "\x1b\x07\x00") || !strings.Contains(c, "\t") {
-		t.Errorf("clean: %q", c)
 	}
 }
 
@@ -612,5 +610,37 @@ func TestSessionWithNothingPending(t *testing.T) {
 	sum, err := sess.Run(load(t, dir))
 	if err != nil || sum != (Summary{}) || !strings.Contains(out.String(), "No pending findings") {
 		t.Errorf("%v %+v %q", err, sum, out.String())
+	}
+}
+
+// A record can come from someone else. Nothing in it may carry a terminal escape sequence, or print a line that looks
+// like one of the review's own, such as a cited step the finding never named.
+func TestRenderIsSafeToPrint(t *testing.T) {
+	const evil = "x\x1b]0;t\x07\u009b2J\u202e\r\n    step 9  forged\n  cited steps:"
+	route := evil
+	g := &Group{Fingerprint: "f", Occurrences: []Occurrence{}}
+	for _, id := range []string{"r1", "r2"} {
+		rec := &record.Record{ID: id + evil, Persona: record.Persona{ID: evil, Role: evil}, Scenario: record.Scenario{ID: evil},
+			Steps: []record.Step{{N: 1, Action: evil, Target: evil, Route: route, Note: evil, Screenshot: "a\x1b[2J.png"}}}
+		f := record.Finding{ID: "f1" + evil, Severity: evil, Kind: evil, Evidence: evil, Class: evil, Title: evil, Route: evil, Locus: evil,
+			Symptom: evil, Verdict: Pending, Steps: []int{1, 2}}
+		g.Occurrences = append(g.Occurrences, Occurrence{Path: filepath.Join(t.TempDir(), "r.json"), Record: rec, Finding: f})
+	}
+	var out bytes.Buffer
+	Render(&out, g)
+	cited := 0
+	for _, line := range strings.Split(out.String(), "\n") {
+		if strings.ContainsFunc(line, unicode.IsControl) || strings.ContainsRune(line, '\u202e') {
+			t.Errorf("control characters survive: %q", line)
+		}
+		if strings.HasPrefix(line, "  cited steps:") {
+			cited++
+		}
+		if strings.HasPrefix(line, "    step 9") {
+			t.Errorf("the record's text prints a step of its own: %q", line)
+		}
+	}
+	if cited != 1 {
+		t.Errorf("%d lines read as the heading of the cited steps, want 1", cited)
 	}
 }

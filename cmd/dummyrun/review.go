@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/dummy-run/dummy-run/internal/review"
+	"github.com/dummy-run/dummy-run/internal/termtext"
 )
 
 func reviewCmd(args []string) int {
@@ -67,7 +68,7 @@ func reviewRun(args []string, stdin io.Reader, stdout, stderr io.Writer, tty boo
 		rest = fs.Args()[1:]
 	}
 	refuse := func(format string, a ...any) int {
-		fmt.Fprintf(stderr, "dummyrun review: "+format+"\n", a...)
+		termtext.Fprintf(stderr, "dummyrun review: "+format+"\n", a...)
 		return 2
 	}
 	if len(paths) == 0 {
@@ -97,11 +98,11 @@ func reviewRun(args []string, stdin io.Reader, stdout, stderr io.Writer, tty boo
 	}
 	set, err := review.Load(paths...)
 	if err != nil {
-		fmt.Fprintln(stderr, "dummyrun review:", err)
+		termtext.Fprintln(stderr, "dummyrun review:", err)
 		return 2
 	}
 	for _, s := range set.Skipped {
-		fmt.Fprintln(stderr, "dummyrun review: skipped", s)
+		termtext.Fprintln(stderr, "dummyrun review: skipped", s)
 	}
 	if *list {
 		return reviewList(set, *verdict, *asJSON, stdout)
@@ -121,7 +122,7 @@ func reviewRun(args []string, stdin io.Reader, stdout, stderr io.Writer, tty boo
 	}
 	sess := &review.Session{In: bufio.NewReader(stdin), Out: stdout, Reviewer: name}
 	if _, err := sess.Run(set); err != nil {
-		fmt.Fprintln(stderr, "dummyrun review:", err)
+		termtext.Fprintln(stderr, "dummyrun review:", err)
 		return 1
 	}
 	return 0
@@ -143,12 +144,12 @@ func reviewDecide(set *review.Set, reviewer string, confirm, reject []string, re
 		for _, sel := range c.sels {
 			g, err := set.Find(sel)
 			if err != nil {
-				fmt.Fprintln(stderr, "dummyrun review:", err)
+				termtext.Fprintln(stderr, "dummyrun review:", err)
 				return 2
 			}
 			if prev, dup := seen[g.Fingerprint]; dup {
 				if prev != c.verdict {
-					fmt.Fprintf(stderr, "dummyrun review: %s is both confirmed and rejected\n", g.Fingerprint)
+					termtext.Fprintf(stderr, "dummyrun review: %s is both confirmed and rejected\n", g.Fingerprint)
 					return 2
 				}
 				continue
@@ -162,10 +163,10 @@ func reviewDecide(set *review.Set, reviewer string, confirm, reject []string, re
 	for _, j := range jobs {
 		applied, err := review.Apply(j.g, review.Decision{Verdict: j.verdict, Reason: reason, Reviewer: reviewer, At: now})
 		if len(applied) > 0 {
-			fmt.Fprintf(stdout, "%s %s: %s\n", j.verdict, j.g.Fingerprint, review.Describe(applied))
+			termtext.Fprintf(stdout, "%s %s: %s\n", j.verdict, j.g.Fingerprint, review.Describe(applied))
 		}
 		if err != nil {
-			fmt.Fprintln(stderr, "dummyrun review:", err)
+			termtext.Fprintln(stderr, "dummyrun review:", err)
 			status = 1
 		}
 	}
@@ -223,25 +224,15 @@ func reviewList(set *review.Set, verdict string, asJSON bool, stdout io.Writer) 
 		return 0
 	}
 	if len(items) == 0 {
-		fmt.Fprintf(stdout, "No %s findings.\n", verdict)
+		termtext.Fprintf(stdout, "No %s findings.\n", verdict)
 		return 0
 	}
 	tw := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
 	fmt.Fprintln(tw, "FINGERPRINT\tSEVERITY\tKIND\tPENDING\tCONFIRMED\tREJECTED\tROUTE\tTITLE")
 	for _, it := range items {
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%d\t%d\t%s\t%s\n", it.Fingerprint, it.Severity, it.Kind, it.Pending, it.Confirmed, it.Rejected,
-			oneLine(it.Route), oneLine(it.Title))
+		termtext.Fprintf(tw, "%s\t%s\t%s\t%d\t%d\t%d\t%s\t%s\n", it.Fingerprint, it.Severity, it.Kind, it.Pending, it.Confirmed, it.Rejected,
+			it.Route, it.Title)
 	}
 	_ = tw.Flush()
 	return 0
-}
-
-// oneLine keeps a table row on one line and free of terminal escape sequences.
-func oneLine(s string) string {
-	return strings.Map(func(r rune) rune {
-		if r < 0x20 || r == 0x7f {
-			return ' '
-		}
-		return r
-	}, s)
 }

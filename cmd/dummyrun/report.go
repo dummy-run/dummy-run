@@ -11,6 +11,7 @@ import (
 
 	"github.com/dummy-run/dummy-run/internal/report"
 	"github.com/dummy-run/dummy-run/internal/telemetry"
+	"github.com/dummy-run/dummy-run/internal/termtext"
 )
 
 const reportHelp = `Usage: dummyrun report --runs DIR|FILE [--runs ...] [--a11y FILE]... [--plan FILE] [--title TEXT] [--client TEXT]
@@ -73,14 +74,14 @@ func reportCmd(args []string) int {
 	if len(runs) > 0 {
 		var err error
 		if loaded, err = report.LoadRuns(runs...); err != nil {
-			fmt.Fprintln(os.Stderr, "dummyrun report:", err)
+			termtext.Fprintln(os.Stderr, "dummyrun report:", err)
 			return exitRefused
 		}
 	}
 	for _, p := range sweeps {
 		rep, err := report.LoadA11y(p)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "dummyrun report:", err)
+			termtext.Fprintln(os.Stderr, "dummyrun report:", err)
 			return exitRefused
 		}
 		opt.A11y = append(opt.A11y, rep)
@@ -88,7 +89,7 @@ func reportCmd(args []string) int {
 	if *planPath != "" {
 		ps, usage, err := report.LoadPlan(*planPath)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "dummyrun report:", err)
+			termtext.Fprintln(os.Stderr, "dummyrun report:", err)
 			return exitRefused
 		}
 		opt.Plan, opt.PlanUsage = ps, usage
@@ -96,14 +97,14 @@ func reportCmd(args []string) int {
 	if *baseline != "" {
 		b, err := report.LoadBaseline(*baseline)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "dummyrun report:", err)
+			termtext.Fprintln(os.Stderr, "dummyrun report:", err)
 			return exitRefused
 		}
 		opt.Baseline = b
 	}
 	rep, err := report.Build(loaded, opt)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "dummyrun report:", err)
+		termtext.Fprintln(os.Stderr, "dummyrun report:", err)
 		return exitRefused
 	}
 	var buf bytes.Buffer

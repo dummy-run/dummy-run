@@ -19,6 +19,7 @@ import (
 	"github.com/dummy-run/dummy-run/internal/report"
 	"github.com/dummy-run/dummy-run/internal/signin"
 	"github.com/dummy-run/dummy-run/internal/telemetry"
+	"github.com/dummy-run/dummy-run/internal/termtext"
 )
 
 const a11yUsage = `Usage:
@@ -217,16 +218,16 @@ func a11yCmd(args []string) int {
 	}
 	scales, err := parseTextScales(*textScale)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "dummyrun a11y: --text-scale: %v\n", err)
+		termtext.Fprintf(os.Stderr, "dummyrun a11y: --text-scale: %v\n", err)
 		return 2
 	}
 	viewports, scales = layoutSettings(*layout, flagsSet(fs), viewports, scales)
 	if err := checkOutputs(*jsonPath, *junitPath, *ctrfPath); err != nil {
-		fmt.Fprintln(os.Stderr, "dummyrun a11y:", err)
+		termtext.Fprintln(os.Stderr, "dummyrun a11y:", err)
 		return 2
 	}
 	if err := checkScreenshotFlags(*shotDir, *layout, scales); err != nil {
-		fmt.Fprintln(os.Stderr, "dummyrun a11y:", err)
+		termtext.Fprintln(os.Stderr, "dummyrun a11y:", err)
 		return 2
 	}
 	if len(masks) > 0 && *visualDir == "" {
@@ -263,7 +264,7 @@ func a11yCmd(args []string) int {
 	}
 	auth, err := preview.auth(nil)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "dummyrun a11y:", err)
+		termtext.Fprintln(os.Stderr, "dummyrun a11y:", err)
 		return 2
 	}
 	// The secrets go only to the origins you name: the URLs, the sitemap and the --rebase origin.
@@ -281,6 +282,11 @@ func a11yCmd(args []string) int {
 		if *rebase != "" {
 			if pages, err = a11y.Rebase(pages, *rebase); err != nil {
 				return fail(err)
+			}
+		} else {
+			var dropped []string
+			if pages, dropped = a11y.DropInternal(ctx, *sitemap, pages); len(dropped) > 0 {
+				termtext.Fprintf(os.Stderr, "dummyrun a11y: left out %d of the sitemap's pages, which are on a private network, such as %s\n", len(dropped), dropped[0])
 			}
 		}
 		urls = append(pages, urls...)
@@ -304,7 +310,7 @@ func a11yCmd(args []string) int {
 		if werr := writeTestReports(rep, *junitPath, *ctrfPath); werr != nil {
 			return fail(werr)
 		}
-		fmt.Fprintln(os.Stderr, "dummyrun a11y:", err)
+		termtext.Fprintln(os.Stderr, "dummyrun a11y:", err)
 		return exitRobots
 	}
 	if err != nil {

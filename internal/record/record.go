@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -544,4 +545,37 @@ func FindingID(kind, title string) string {
 		s = "untitled"
 	}
 	return kind + "-" + s
+}
+
+// Files returns the run records at p: p itself when it is a file, or the .json files directly inside it, sorted, when
+// it is a folder. A name in the folder that leads to anything else, such as another folder or a pipe, is left out.
+func Files(p string) ([]string, error) {
+	info, err := os.Stat(p)
+	if err != nil {
+		return nil, err
+	}
+	if !info.IsDir() {
+		return []string{p}, nil
+	}
+	entries, err := os.ReadDir(p)
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, e := range entries {
+		if !strings.HasSuffix(e.Name(), ".json") {
+			continue
+		}
+		name := filepath.Join(p, e.Name())
+		// A link to a record is fine, and a broken link stays in the list so that reading it says what is wrong.
+		if fi, err := os.Stat(name); err == nil && !fi.Mode().IsRegular() {
+			continue
+		}
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	if len(names) == 0 {
+		return nil, fmt.Errorf("%s: no .json run records", p)
+	}
+	return names, nil
 }

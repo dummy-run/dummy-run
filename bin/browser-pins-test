@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+"""Tests for bin/browser-pins. Run: bin/browser-pins-test
+
+They need no network. Each case works on a small copy of the files the script rewrites, and downloads come from a
+stand-in that serves bytes from memory.
+"""
+import base64
+import contextlib
+import datetime
+import email.message
+import hashlib
+import importlib.machinery
+import importlib.util
+import io
+import json
+import re
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+HERE = Path(__file__).resolve().parent
+loader = importlib.machinery.SourceFileLoader("browser_pins", str(HERE / "browser-pins"))
+spec = importlib.util.spec_from_loader("browser_pins", loader)
+bp = importlib.util.module_from_spec(spec)
+loader.exec_module(bp)
+
+DAY = datetime.date(2026, 12, 28)
+OLD = {"chrome_for_testing": "155.0.8059.12", "firefox": "157.0", "pinned_on": "2026-10-01"}
+NEW_CHROME, NEW_FIREFOX = "159.0.8154.112", "162.0.2"
+
+
+class Reply(io.BytesIO):
+    def __init__(self, body, headers=()):
+        super().__init__(body)
+        self.headers = email.message.Message()
+        self.headers["Content-Length"] = str(len(body))
+        for k, v in headers:
+            self.headers[k] = v
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        real = HERE.parent
+        # The Dockerfile and versions.json are the real ones, so the test also shows the script still fits them.
+        for rel in (bp.DOCKERFILE, bp.PINS):
+            (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / rel).write_text((real / rel).read_text())
+        pins = {**json.loads((self.root / bp.PINS).read_text()), **OLD}
+        (self.root / bp.PINS).write_text(json.dumps(pins, indent=2) + "\n")
+        (self.root / bp.INSTALL).parent.mkdir(parents=True)
+        (self.root / bp.INSTALL).write_text("Text.\n\n" + bp.DOCS_LINE.format(chrome="155.0.8059.12", firefox="157.0", day="2026-10-01") + "\n")
+        (self.root / bp.CHANGELOG).write_text("# Changelog\n\n## [Unreleased]\n\n### Changed\n- Other.\n\n## [0.1.0] - 2026-10-21\n\n### Changed\n- Old.\n")
+        self.files, self.asked = {}, []
+        self.serve_stable(NEW_CHROME, NEW_FIREFOX)
+        self.serve_files(NEW_CHROME, NEW_FIREFOX)
+        for name, value in (("ROOT", self.root), ("open_url", self.open_url)):
+            old = getattr(bp, name)
+            self.addCleanup(setattr, bp, name, old)
+            setattr(bp, name, value)
+
+    def open_url(self, url):
+        self.asked.append(url)
+        if url not in self.files:
+            raise OSError(f"404 {url}")
+        body, headers = self.files[url]
+        return Reply(body, headers)
+
+    def serve_stable(self, chrome, firefox):
+        self.files[bp.CHROME_STABLE] = (json.dumps({"channels": {"Stable": {"version": chrome}}}).encode(), ())
+        self.files[bp.FIREFOX_STABLE] = (json.dumps({"LATEST_FIREFOX_VERSION": firefox}).encode(), ())
+
+    def serve_files(self, chrome, firefox):
+        for kind in ("chrome", "chromedriver"):
+            for plat in ("linux64", "linux-arm64", "mac-arm64", "mac-x64", "win64"):
+                body = f"{kind} {plat} {chrome}".encode()
+                md5 = base64.b64encode(hashlib.md5(body).digest()).decode()
+                self.files[f"{bp.CHROME_FILES}/{chrome}/{plat}/{kind}-{plat}.zip"] = (body, [("x-goog-hash", "crc32c=AAAAAA=="), ("x-goog-hash", "md5=" + md5)])
+        sums = []
+        for plat in ("linux-x86_64", "linux-aarch64"):
+            name = f"{plat}/en-US/firefox-{firefox}.tar.xz"
+            body = f"firefox {plat} {firefox}".encode()
+            self.files[f"{bp.FIREFOX_FILES}/{firefox}/{name}"] = (body, ())
+            sums.append(f"{hashlib.sha256(body).hexdigest()}  {name}")
+        self.files[f"{bp.FIREFOX_FILES}/{firefox}/SHA256SUMS"] = ("\n".join(sums).encode(), ())
+
+    def run_it(self, *argv, today=DAY):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = bp.main(list(argv), today)
+        return code, out.getvalue()
+
+    def read(self, rel):
+        return (self.root / rel).read_text()
+
+    def tree(self):
+        return {str(p.relative_to(self.root)): p.read_text() for p in self.root.rglob("*") if p.is_file()}
+
+
+class Update(Case):
+    def test_moves_every_pin(self):
+        code, out = self.run_it("update")
+        self.assertEqual(code, 0, out)
+        pins = json.loads(self.read(bp.PINS))
+        self.assertEqual((pins["chrome_for_testing"], pins["firefox"], pins["pinned_on"]), (NEW_CHROME, NEW_FIREFOX, "2026-12-28"))
+        want = hashlib.sha256(f"chromedriver mac-x64 {NEW_CHROME}".encode()).hexdigest()
+        self.assertEqual(pins["chromedriver"]["mac-x64"], want)
+        docker = self.read(bp.DOCKERFILE)
+        for arg, value in (("CHROME_FOR_TESTING", NEW_CHROME), ("FIREFOX_VERSION", NEW_FIREFOX),
+                           ("CHROME_SHA256_ARM64", pins["chrome"]["linux-arm64"]), ("CHROMEDRIVER_SHA256_AMD64", pins["chromedriver"]["linux64"]),
+                           ("FIREFOX_SHA256_ARM64", pins["firefox_linux"]["linux-aarch64"])):
+            self.assertIn(f"\nARG {arg}={value}\n", docker)
+        self.assertIn(f"Chrome for Testing {NEW_CHROME} and Firefox {NEW_FIREFOX}, chosen on 2026-12-28.", self.read(bp.INSTALL))
+        unreleased = self.read(bp.CHANGELOG).split("## [0.1.0]")[0]
+        self.assertEqual(unreleased.count(bp.LOG_START), 1)
+        self.assertIn("- Other.", unreleased)
+
+    def test_a_second_update_replaces_the_changelog_entry(self):
+        self.run_it("update")
+        self.serve_stable("160.0.8200.10", NEW_FIREFOX)
+        self.serve_files("160.0.8200.10", NEW_FIREFOX)
+        self.assertEqual(self.run_it("update")[0], 0)
+        log = self.read(bp.CHANGELOG)
+        self.assertEqual(log.count(bp.LOG_START), 1)
+        self.assertIn("160.0.8200.10", log)
+
+    def test_only_the_browser_that_moved_is_downloaded(self):
+        self.serve_stable(NEW_CHROME, "157.0")
+        self.assertEqual(self.run_it("update")[0], 0)
+        self.assertFalse([u for u in self.asked if u.startswith(bp.FIREFOX_FILES)])
+
+    def test_current_pins_change_nothing(self):
+        self.serve_stable("155.0.8059.12", "157.0")
+        before = self.tree()
+        code, out = self.run_it("update")
+        self.assertEqual((code, before), (0, self.tree()))
+        self.assertIn("already pinned", out)
+
+    def test_an_older_stable_is_ignored(self):
+        self.serve_stable("154.0.1.1", "99.0")
+        before = self.tree()
+        self.assertEqual(self.run_it("update")[0], 0)
+        self.assertEqual(before, self.tree())
+
+    def fails(self, needle):
+        before = self.tree()
+        code, out = self.run_it("update")
+        self.assertEqual(code, 1, out)
+        self.assertIn(needle, out)
+        self.assertEqual(before, self.tree(), "a failed update changed a file")
+
+    def test_a_chrome_file_that_differs_from_googles_hash(self):
+        url = f"{bp.CHROME_FILES}/{NEW_CHROME}/linux64/chrome-linux64.zip"
+        self.files[url] = (b"changed", self.files[url][1])
+        self.fails("Google's storage reports")
+
+    def test_a_chrome_file_with_no_published_hash(self):
+        url = f"{bp.CHROME_FILES}/{NEW_CHROME}/linux64/chrome-linux64.zip"
+        self.files[url] = (self.files[url][0], ())
+        self.fails("came without the MD5")
+
+    def test_a_firefox_file_that_differs_from_mozillas_hash(self):
+        self.files[f"{bp.FIREFOX_FILES}/{NEW_FIREFOX}/linux-aarch64/en-US/firefox-{NEW_FIREFOX}.tar.xz"] = (b"changed", ())
+        self.fails("Mozilla publishes")
+
+    def test_a_version_that_is_not_a_version(self):
+        for chrome in ("159.0.1.2/../../x", "159.0.1.2\nARG X=1", "$(id)", "", None, "159"):
+            with self.subTest(chrome=chrome):
+                self.serve_stable(chrome, NEW_FIREFOX)
+                self.fails("not a version number")
+
+    def test_a_dockerfile_that_changed_shape(self):
+        path = self.root / bp.DOCKERFILE
+        path.write_text(re.sub(r"(?m)^ARG FIREFOX_SHA256_ARM64=.*\n", "", path.read_text()))
+        self.fails("FIREFOX_SHA256_ARM64")
+
+
+class Check(Case):
+    def test_recent(self):
+        code, out = self.run_it("check", today=datetime.date(2026, 11, 12))  # 42 days
+        self.assertEqual(code, 0)
+        self.assertNotIn("warning", out)
+        self.assertEqual(self.asked, [], "check used the network")
+
+    def test_old_pins_warn_and_pass(self):
+        code, out = self.run_it("check", today=datetime.date(2026, 11, 13))  # 43 days
+        self.assertEqual(code, 0)
+        self.assertIn("warning", out)
+        self.assertIn("43 days ago", out)
+
+    def test_a_missing_or_future_date_fails(self):
+        pins = json.loads(self.read(bp.PINS))
+        for day in (None, "soon", "2027-01-01"):
+            with self.subTest(day=day):
+                (self.root / bp.PINS).write_text(json.dumps({k: v for k, v in {**pins, "pinned_on": day}.items() if v}))
+                self.assertEqual(self.run_it("check")[0], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

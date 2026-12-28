@@ -241,6 +241,8 @@ type Gate struct {
 	mu    sync.Mutex
 	open  bool
 	taken bool
+	// sent is set once the proxy has passed the request on.
+	sent bool
 	// Method and URL of the request that was let through.
 	gotMethod, gotURL string
 }
@@ -283,6 +285,25 @@ func (g *Gate) Take(method, rawURL string) bool {
 	}
 	g.taken = true
 	g.gotMethod, g.gotURL = strings.ToUpper(method), u.String()
+	return true
+}
+
+// Forward reports whether a request on its way through the engine's proxy is the one Take let through. It says yes once.
+func (g *Gate) Forward(method, rawURL string) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if !g.taken || g.sent || !strings.EqualFold(method, g.gotMethod) {
+		return false
+	}
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return false
+	}
+	u.RawQuery, u.Fragment = "", ""
+	if u.String() != g.gotURL {
+		return false
+	}
+	g.sent = true
 	return true
 }
 

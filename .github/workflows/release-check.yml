@@ -15,7 +15,6 @@ on:
       - go.sum
       - .github/workflows/release.yml
       - .github/workflows/release-check.yml
-      - .github/workflows/engine.yml
   push:
     branches: [main]
     paths:
@@ -30,7 +29,6 @@ on:
       - go.sum
       - .github/workflows/release.yml
       - .github/workflows/release-check.yml
-      - .github/workflows/engine.yml
 
 permissions:
   contents: read
@@ -109,19 +107,17 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - name: Browser versions in the Dockerfile match engine.yml
-        run: |
-          set -euo pipefail
-          chrome=$(sed -n 's/^  CHROME_FOR_TESTING: *//p' .github/workflows/engine.yml)
-          firefox=$(sed -n 's/^  FIREFOX_VERSION: *"\(.*\)"/\1/p' .github/workflows/engine.yml)
-          grep -qx "ARG CHROME_FOR_TESTING=${chrome}" docker/Dockerfile
-          grep -qx "ARG FIREFOX_VERSION=${firefox}" docker/Dockerfile
+      - name: Browsers in the Dockerfile match internal/browsers/versions.json
+        run: go test -count=1 -run '^TestPinsMatchDockerfile$' ./internal/browsers/
       - name: Build the Linux binary
         run: |
           set -euo pipefail
           mkdir -p image-context/linux/amd64
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o image-context/linux/amd64/dummyrun ./cmd/dummyrun
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          # moby/buildkit v0.35.2, built 2026-12-10. release.yml uses the same one.
+          driver-opts: image=docker.io/moby/buildkit@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
       - name: Build the image without pushing it
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:

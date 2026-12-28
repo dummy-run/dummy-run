@@ -17,6 +17,8 @@ import (
 	"time"
 
 	"github.com/dummy-run/dummy-run/internal/browsers"
+	"github.com/dummy-run/dummy-run/internal/childenv"
+	"github.com/dummy-run/dummy-run/internal/egress"
 )
 
 // LaunchOptions says which browser to start and how.
@@ -35,7 +37,7 @@ type LaunchOptions struct {
 	FirefoxPath string
 	// Timeout bounds the launch. Default 60 seconds.
 	Timeout time.Duration
-	// Env is appended to the browser's environment.
+	// Env is added to the browser's environment, which is otherwise only what childenv.Clean lets through.
 	Env []string
 	// Args are extra command-line arguments for the browser, appended after the defaults.
 	Args []string
@@ -44,6 +46,11 @@ type LaunchOptions struct {
 	// ChromePrefs are extra Chrome profile preferences, as the nested map of the profile's Preferences file.
 	// They go to chromedriver's "prefs" option, which writes them before the browser starts.
 	ChromePrefs map[string]any
+	// Egress says what the browser may reach. It is required: a browser is never started without rules.
+	Egress *egress.Config
+	// DevTools opens Chrome's DevTools address, for a tool that drives the same browser, such as Lighthouse. It is
+	// closed otherwise, since any program on the machine can use it.
+	DevTools bool
 }
 
 // Browser is a launched browser with its BiDi connection.
@@ -56,11 +63,14 @@ type Browser struct {
 	// UserAgent is navigator.userAgent of the first context.
 	UserAgent string
 	// DebuggerAddress is Chrome's DevTools address, such as localhost:9222, as chromedriver reports it, so a tool
-	// such as Lighthouse can use the same browser. It is empty in Firefox.
+	// such as Lighthouse can use the same browser. It is empty in Firefox, and without LaunchOptions.DevTools.
 	DebuggerAddress string
-	procs           []*proc
-	tempDirs        []string
-	closeOnce       sync.Once
+	// NoServiceWorkers is true when the rules allow no writes and the browser is Firefox, which then has them off.
+	NoServiceWorkers bool
+	proxy            *egress.Proxy
+	procs            []*proc
+	tempDirs         []string
+	closeOnce        sync.Once
 }
 
 // proc is a started process, its exit watcher and its parent-death guard.
@@ -90,7 +100,15 @@ func Launch(ctx context.Context, opts LaunchOptions) (br *Browser, err error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, opts.Timeout)
 	defer cancel()
+	if opts.Egress == nil {
+		return nil, errors.New("bidi: a browser needs egress rules")
+	}
 	b := &Browser{Name: opts.Browser}
+	g := newGuard(opts.Browser)
+	// Chrome's guard doesn't see every WebSocket, so they get a port of their own. Firefox's guard does.
+	if b.proxy, err = egress.Start(*opts.Egress, opts.Browser == "chrome", g.fromProxy); err != nil {
+		return nil, err
+	}
 	register(b)
 	defer func() {
 		if r := recover(); r != nil {
@@ -112,6 +130,9 @@ func Launch(ctx context.Context, opts LaunchOptions) (br *Browser, err error) {
 	}
 	if err != nil {
 		return nil, err
+	}
+	if err = g.install(ctx, b, opts.Egress.Rules); err != nil {
+		return nil, fmt.Errorf("bidi: %s can't be kept to the target's rules, so it was not used: %w", opts.Browser, err)
 	}
 	return b, nil
 }
@@ -138,6 +159,7 @@ func (b *Browser) Close() {
 			stopProcsUsing(d)
 			_ = removeProfile(d)
 		}
+		b.proxy.Close()
 	})
 }
 
@@ -246,6 +268,14 @@ func launchFirefox(ctx context.Context, opts LaunchOptions, b *Browser) error {
 	for k, v := range opts.FirefoxPrefs {
 		prefs[k] = v
 	}
+	b.NoServiceWorkers = opts.Egress.Rules.Writes.Empty()
+	// These come last, so no caller preference opens another way out.
+	for k, v := range firefoxGuardPrefs(b.proxy, b.NoServiceWorkers) {
+		prefs[k] = v
+	}
+	if err := writeExtension("firefox", profile, opts.Egress.Rules, b.proxy); err != nil {
+		return fmt.Errorf("bidi: write the guard extension: %w", err)
+	}
 	var userJS strings.Builder
 	for k, v := range prefs {
 		val, _ := json.Marshal(v)
@@ -265,7 +295,7 @@ func launchFirefox(ctx context.Context, opts LaunchOptions, b *Browser) error {
 	args = append(args, "about:blank")
 	// nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command -- the binary path is the operator's configuration, never page or model output
 	cmd := exec.CommandContext(context.Background(), bin, args...) //nolint:gosec // see above
-	cmd.Env = append(os.Environ(), opts.Env...)
+	cmd.Env = withoutProxies(childenv.Clean(opts.Env...))
 	if runtime.GOOS == "linux" {
 		// A clean config home keeps the system Firefox's settings out of the run.
 		cmd.Env = append(cmd.Env, "XDG_CONFIG_HOME="+profile)
@@ -335,9 +365,12 @@ func launchChrome(ctx context.Context, opts LaunchOptions, b *Browser) error {
 		return err
 	}
 	b.tempDirs = append(b.tempDirs, userData)
+	if err := writeExtension("chrome", userData, opts.Egress.Rules, b.proxy); err != nil {
+		return fmt.Errorf("bidi: write the guard extension: %w", err)
+	}
 	// nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command -- the binary path is the operator's configuration, never page or model output
 	cmd := exec.CommandContext(context.Background(), driver, fmt.Sprintf("--port=%d", port)) //nolint:gosec // see above
-	cmd.Env = append(os.Environ(), opts.Env...)
+	cmd.Env = withoutProxies(childenv.Clean(opts.Env...))
 	if err := b.start(cmd); err != nil {
 		return fmt.Errorf("bidi: start chromedriver: %w", err)
 	}
@@ -356,9 +389,16 @@ func launchChrome(ctx context.Context, opts LaunchOptions, b *Browser) error {
 	if noSandbox() {
 		args = append(args, "--no-sandbox", "--disable-dev-shm-usage")
 	}
+	if opts.DevTools {
+		args = append(args, "--remote-debugging-port=0")
+	}
 	args = append(args, opts.Args...)
+	// These come last, so no caller argument opens another way out.
+	args = append(args, chromeGuardArgs(b.proxy)...)
 	chromeOpts := map[string]any{"args": args}
 	chromeOpts["prefs"] = chromePrefs(opts.ChromePrefs)
+	// A proxied Chrome opens at most 32 connections by default, too few for a page that uses many hosts.
+	chromeOpts["localState"] = map[string]any{"net": map[string]any{"max_connections_per_proxy": 99}}
 	if chrome != "" {
 		chromeOpts["binary"] = chrome
 	}

@@ -61,9 +61,10 @@ type ResponseCompleted struct {
 
 // FetchError is a network.fetchError event: a request that never got a response.
 type FetchError struct {
-	Context   string      `json:"context"`
-	Request   RequestData `json:"request"`
-	ErrorText string      `json:"errorText"`
+	Context    string      `json:"context"`
+	Navigation string      `json:"navigation"`
+	Request    RequestData `json:"request"`
+	ErrorText  string      `json:"errorText"`
 }
 
 // AddIntercept registers an intercept for the beforeRequestSent phase on the

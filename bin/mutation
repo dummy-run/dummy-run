@@ -14,12 +14,25 @@
 # mutants as timed out. The benchmark and the confidence table are left out, since their tests check measured numbers
 # rather than code paths. Browser tests skip without DUMMYRUN_BROWSERS, so mutants that only they would catch count
 # as lived or not covered.
+#
+# Some mutants never stop asking for memory: turn i++ into i-- in a loop that appends, and it appends until the
+# machine is full. One of those is enough to take down a CI runner, whatever the number of workers. So each process
+# may use at most MUTATION_MEMORY_MB of address space, 4096 unless you set it. A test that reaches the limit crashes,
+# and gremlins counts the mutant as killed, which is right: the tests did notice. macOS can't set this limit, so
+# there the script says so and carries on without it. MUTATION_WORKERS mutants run at once, 2 unless you set it.
+# Workers times the limit has to fit in the machine: 8 GB of the 16 GB a GitHub runner has.
 set -eu
 out=${1:?usage: bin/mutation OUTDIR [SHARD COUNT]}
 shard=${2:-0}
 count=${3:-1}
+workers=${MUTATION_WORKERS:-2}
+memory=${MUTATION_MEMORY_MB:-4096}
 mkdir -p "$out"
 root=$(pwd)
+# shellcheck disable=SC3045 # not in POSIX, and dash, bash and zsh all have it; the message covers a shell without it
+if ! ulimit -v "$((memory * 1024))" 2>/dev/null; then
+  echo "bin/mutation: no memory limit here, so a mutant that never stops allocating can fill this machine" >&2
+fi
 # A package gremlins runs on takes the packages under it along, so a package inside a listed one is skipped.
 # The list goes to a file first, so a failing go list stops the script instead of leaving a short list.
 pkgs=$(mktemp)
@@ -39,7 +52,7 @@ sed "s|^$root/||" "$pkgs" | sort | while read -r pkg; do
   echo "gremlins: $pkg"
   printf '%s\n' "$pkg" >"$out/$name.pkg"
   rm -f "$out/$name.json"
-  if ! ${GREMLINS:-gremlins} unleash --workers 4 --timeout-coefficient 60 --output-statuses lt \
+  if ! ${GREMLINS:-gremlins} unleash --workers "$workers" --timeout-coefficient 60 --output-statuses lt \
     --exclude-files '_test\.go$' --output "$out/$name.json" "./$pkg"; then
     echo "gremlins: $pkg did not finish"
     rm -f "$out/$name.json"

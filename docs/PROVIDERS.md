@@ -184,3 +184,7 @@ something doesn't work, please open an issue.
 
 [ENGINE.md](ENGINE.md) shows an Azure run from start to finish. Azure also takes `--reasoning-effort` and
 `--openai-api responses`.
+
+If you signed in with `az login` on a machine in AWS, set `AZURE_TOKEN_CREDENTIALS=AzureCLICredential`. Without it
+the Azure library asks the machine's metadata service first, AWS answers 401, and the first model call fails with
+`ManagedIdentityCredential authentication failed`.

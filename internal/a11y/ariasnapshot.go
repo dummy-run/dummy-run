@@ -14,6 +14,7 @@ import (
 
 	"github.com/dummy-run/dummy-run/internal/bidi"
 	"github.com/dummy-run/dummy-run/internal/page"
+	"github.com/dummy-run/dummy-run/internal/safefile"
 )
 
 // maxChangeLines is the most added and removed lines a result lists. The counts cover them all.
@@ -59,20 +60,38 @@ func snapshotCheck(ctx context.Context, conn *bidi.Conn, cx, dir string, res *Pa
 		res.ARIASnapshotError = firstLine(err.Error())
 		return
 	}
-	path := filepath.Join(dir, snapshotName(res.URL, res.Setting()))
-	old, err := os.ReadFile(path) //nolint:gosec // a file this sweep names inside the directory you chose
-	switch {
-	case err == nil:
-		res.ARIAChanges = diffLines(splitLines(string(old)), snap.Lines)
-	case !errors.Is(err, fs.ErrNotExist):
+	name := snapshotName(res.URL, res.Setting())
+	path := filepath.Join(dir, name)
+	old, found, err := earlierSnapshot(dir, name)
+	if err != nil {
 		res.ARIASnapshotError = firstLine(err.Error())
 		return
+	}
+	if found {
+		res.ARIAChanges = diffLines(old, snap.Lines)
 	}
 	if err := replaceFile(dir, path, []byte(snap.Text())); err != nil {
 		res.ARIASnapshotError = firstLine(err.Error())
 		return
 	}
 	res.ARIASnapshot, res.ARIASnapshotOmitted = path, snap.Omitted
+}
+
+// maxSnapshotBytes limits the earlier snapshot a sweep reads.
+const maxSnapshotBytes = 16 << 20
+
+// earlierSnapshot returns the lines of the snapshot an earlier sweep left at name in dir. found is false when there is
+// none yet. The folder can come from a repository, so a link in it isn't followed: the lines that went would show
+// another file's text.
+func earlierSnapshot(dir, name string) (lines []string, found bool, err error) {
+	old, err := safefile.Read(dir, name, maxSnapshotBytes)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	return splitLines(string(old)), true, nil
 }
 
 func splitLines(s string) []string {
@@ -130,7 +149,7 @@ func snapshotItem(line string) string { return strings.TrimPrefix(strings.TrimSp
 var writeSnapshot = func(f *os.File, data []byte) (int, error) { return f.Write(data) }
 
 // replaceFile writes data to a new file in dir and renames it over path, so a write that fails part way leaves the
-// earlier snapshot whole for the next sweep to compare with.
+// earlier file whole for the next sweep to compare with, and a link at path is replaced and not written through.
 func replaceFile(dir, path string, data []byte) error {
 	f, err := os.CreateTemp(dir, ".snapshot-*")
 	if err != nil {

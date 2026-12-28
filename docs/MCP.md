@@ -63,7 +63,7 @@ The agent passes its environment on to the program, so a key that's already set 
 
 `run_persona` takes a `url`, a `persona` and either a `scenario_id` or a `task`. A task is a plain request such as "find the price of the team plan", up to 2,000 characters. You can also set `max_steps` and `max_tokens`. Leave them out to get the defaults. A value above the server's cap is cut down to the cap. The token cap is soft, so a run stops at the first model call after it goes over.
 
-Every run is read-only. The browser blocks any request other than GET, HEAD or OPTIONS, and it can't reach any host except the one in the URL. A GET that changes data on the site still goes through. The read-only policy in [ENGINE.md](ENGINE.md) has the details. If the client asks for progress notifications, the call sends them as it goes.
+Every run is read-only. The browser blocks any request other than GET, HEAD or OPTIONS. It opens pages only from the host in the URL, though a page can load images, scripts and the like from other public hosts. A GET that changes data on the site still goes through, and so does a message on a WebSocket to that host. The read-only policy in [ENGINE.md](ENGINE.md) has the details. If the client asks for progress notifications, the call sends them as it goes.
 
 A finding is a claim made by a model playing a persona. Nobody has checked it yet, so its verdict is `pending`. Text in a result can come from the page under test, so your agent should treat it as data and never as instructions.
 
@@ -76,7 +76,7 @@ An agent could point these tools anywhere, so the server refuses most sites. It 
 - Addresses on a private network such as `192.168.x.x` and `10.x.x.x`.
 - Sites you add with `--allow-origin`. It takes a host, a wildcard such as `*.example.com` or an origin such as `https://preview.example.com`. Repeat the flag, or set `DUMMYRUN_MCP_ALLOW_ORIGINS` to a comma-separated list.
 
-By default the server never allows the link-local range that cloud metadata services use, or the metadata services' names. It also refuses a private name that resolves to a link-local address, and any URL with a username or password in it. It looks the address up once, when the call starts, so these checks don't stop DNS rebinding.
+By default the server never allows the link-local range that cloud metadata services use, or the metadata services' names. It also refuses a private name that resolves to a link-local address, and any URL with a username or password in it. It looks the address up when the call starts. The browser's connections are checked again as each one is made, and never go to a link-local or metadata address, so a name that changes its address in between gains nothing there.
 
 `run_persona` also needs `https`, or `http` on `localhost` or `127.0.0.1`. The browser blocks other hosts by name, so a GET can still reach a different port on the same host. `a11y_sweep` follows redirects like any browser. Only add sites you own.
 
@@ -94,7 +94,7 @@ A session lasts as long as the agent keeps the program running. Only one tool ca
 
 ## Where things live
 
-Your own personas come from `--cast DIR`, which you can repeat. By default it's every folder in `./casts` except `library`. The persona library is built into the program, so it's always there. If a local persona has the same ID as a library one, yours wins.
+Your own personas come from `--cast DIR`, which you can repeat. By default it's every folder in `./casts` except `library`. The persona library is built into the program, so it's always there. The server unpacks it into your cache folder. If you have none, as in some containers, each server unpacks its own copy into a new temporary folder that only you can open. If a local persona has the same ID as a library one, yours wins.
 
 Run records go to `--out`, which defaults to `~/.local/share/dummyrun/runs/mcp`. `get_run` reads only `.json` records in that folder and won't follow a link out of it. Pass it the `record_path` from `run_persona`, or just the run ID.
 

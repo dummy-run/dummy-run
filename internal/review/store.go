@@ -105,7 +105,7 @@ func Load(paths ...string) (*Set, error) {
 	byFP := map[string]*Group{}
 	seenRun := map[string]string{}
 	for _, p := range paths {
-		names, err := expand(p)
+		names, err := record.Files(p)
 		if err != nil {
 			return nil, err
 		}
@@ -135,31 +135,6 @@ func Load(paths ...string) (*Set, error) {
 		}
 	}
 	return s, nil
-}
-
-func expand(p string) ([]string, error) {
-	info, err := os.Stat(p)
-	if err != nil {
-		return nil, err
-	}
-	if !info.IsDir() {
-		return []string{p}, nil
-	}
-	entries, err := os.ReadDir(p)
-	if err != nil {
-		return nil, err
-	}
-	var names []string
-	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
-			names = append(names, filepath.Join(p, e.Name()))
-		}
-	}
-	sort.Strings(names)
-	if len(names) == 0 {
-		return nil, fmt.Errorf("%s: no .json run records", p)
-	}
-	return names, nil
 }
 
 // Groups returns the groups that hold at least one finding with the verdict, most severe first. An
@@ -297,9 +272,13 @@ func Apply(g *Group, d Decision) ([]Applied, error) {
 		d.At = time.Now()
 	}
 	d.At = d.At.UTC().Truncate(time.Second)
+	paths := uniquePaths(g.Pending())
+	if err := checkLogs(paths); err != nil {
+		return nil, err
+	}
 	var applied []Applied
 	var firstErr error
-	for _, path := range uniquePaths(g.Pending()) {
+	for _, path := range paths {
 		got, err := editFile(path, g.Fingerprint, d)
 		applied = append(applied, got...)
 		if err != nil {

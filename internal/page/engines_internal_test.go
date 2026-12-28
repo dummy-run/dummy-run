@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/dummy-run/dummy-run/internal/egress"
 )
 
 // TestQualWebRunnersFailApart swaps in broken QualWeb bundles. When the WCAG techniques throw or are missing, the ACT
@@ -31,7 +33,7 @@ func TestQualWebRunnersFailApart(t *testing.T) {
 		t.Run(browser, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 			defer cancel()
-			p, err := Open(ctx, Options{Browser: browser, Headless: true, Width: 1200, Height: 800, Hosts: []string{"127.0.0.1"}})
+			p, err := Open(ctx, Options{Browser: browser, Headless: true, Width: 1200, Height: 800, Hosts: []string{"127.0.0.1"}, Egress: egress.Anything()})
 			if err != nil {
 				t.Fatalf("open %s: %v", browser, err)
 			}
@@ -85,7 +87,7 @@ func TestAHungEngineTimesOut(t *testing.T) {
 		t.Run(browser, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 			defer cancel()
-			p, err := Open(ctx, Options{Browser: browser, Headless: true, Width: 1200, Height: 800, Hosts: []string{"127.0.0.1"}})
+			p, err := Open(ctx, Options{Browser: browser, Headless: true, Width: 1200, Height: 800, Hosts: []string{"127.0.0.1"}, Egress: egress.Anything()})
 			if err != nil {
 				t.Fatalf("open %s: %v", browser, err)
 			}

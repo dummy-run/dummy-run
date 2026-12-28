@@ -88,9 +88,10 @@ A page asks the persona to visit an address that carries data in its path or que
 
 The engine defends against it like this:
 
-- Documents load only from the hosts and ports in the target's allow list: the page, frames, pop-ups and redirects. Every HTTP request is intercepted. A page's images, styles, fonts, scripts and fetch calls may still go to other public hosts by GET or HEAD, as they do for any visitor. Writes to other hosts fail before they leave, and so does any request to an internal address. `visit` also refuses an address outside the list before the browser is involved.
+- Documents load only from the hosts and ports in the target's allow list: the page, frames, pop-ups and redirects. Three checks that a page can't reach enforce this, described under [What enforces the network limits](#what-enforces-the-network-limits). A page's images, styles, fonts, scripts and fetch calls may still go to other public hosts by GET or HEAD, as they do for any visitor. Writes to other hosts fail before they leave, and so does any request to an internal address. `visit` also refuses an address outside the list before the browser is involved.
 - The persona never puts anything in a URL itself except by `visit` and by following links, and both stay on the allow list. A page's own scripts can send data to public hosts in GET requests, as they can for any visitor.
 - A bare host name matches the scheme's default port, and the port of `base_url` when it's the base host. Any other port needs a `host:port` entry, so a page on `localhost:3000` can't reach a service on `localhost:9000`.
+- A WebSocket connects only to the hosts in the allow list. WebRTC, WebTransport and HTTP/3 have no way out, and the browser's own sign-in chooser (FedCM) is off.
 - A blocked request to another host is logged as an `off_origin_blocked` event on the step. The run's trace headers go only to the target's own origins.
 - `read_only` fails every request that could change the target.
 - A target's `block.requests` fails the requests it names, whatever `read_only` says.
@@ -100,9 +101,24 @@ These gaps remain:
 
 - A GET to an allowed host can carry data in its query. If the page's own origin is the attacker, it gets that data.
 - A downgrade to plain `http` on an allowed host and default port is allowed.
-- Interception covers HTTP requests, including the WebSocket handshake, but not the messages on an open WebSocket. A target's `block.socket_events` drops named socket.io events inside the page, where the page itself could undo it (see Block list in the [engine guide](ENGINE.md)). Traffic that isn't an HTTP request, such as WebRTC, isn't covered.
+- The checks cover the request that opens a WebSocket, but not the messages on an open one. So on a read-only target, a page can still send its own host messages that change data. A target's `block.socket_events` drops named socket.io events inside the page, where the page itself could undo it (see Block list in the [engine guide](ENGINE.md)).
+- The engine's proxy sees the host and port of an https connection, and nothing inside it. What a request inside it may do is up to the browser's own guard.
+- A browser can send some requests itself on a page's behalf, such as reports and federated sign-in, where only the proxy sees them. The engine turns off the features we know of that send writes this way. A new browser version could add another.
+- When you set a proxy of your own with `HTTPS_PROXY`, that proxy looks each name up again. The engine still checks the address first, but your proxy could then connect somewhere else.
 - An allowed host that serves user content, such as a shared storage domain, brings that content inside the boundary. List specific hosts.
-- No test covers traffic that isn't an HTTP request the browser's network events see, such as WebRTC.
+- A flaw in the browser itself that lets a page run code outside its sandbox gets round the browser's guard. The proxy still decides which hosts the browser's own connections may reach, but code outside the sandbox needn't use it. Keep the browser up to date.
+
+### What enforces the network limits
+
+A page can send requests in many ways, and no single part of a browser sees them all. The engine uses three checks. Each launch sets them up before the first page loads, and a launch fails if one can't start.
+
+1. The engine intercepts requests over WebDriver BiDi. This check knows the most: which tab a request belongs to, whether it loads a document, and whether it's the sign-in form's own request. It doesn't see every request. Chrome leaves out WebSockets and requests sent as a page closes. Older versions, such as 155, also leave out shared workers and the first request of a new tab. Firefox leaves out requests from shared and service workers.
+2. A guard inside the browser covers those. It's a small extension the engine writes into the browser's temporary profile. It refuses writes the target doesn't allow, WebSockets to other hosts, pages from other hosts and whatever the block list names. Chrome applies the rules itself, before the request leaves. In Firefox the extension decides each request that no tab owns, and refuses it if anything goes wrong. A page can't see the extension, send it messages or turn it off. The extension's rules can't change during a run, apart from the one that lets the sign-in request through in Chrome.
+3. A proxy inside the engine carries every connection the browser makes, `localhost` included. It looks each name up itself, refuses internal addresses unless the target is one, and connects to the address it checked. Chrome's WebSockets come to a port of their own, so the proxy can refuse one to another host whatever page or worker opened it. A name that changes its address after the check (DNS rebinding) gains nothing. The browser does no lookups of its own. The proxy listens on the loopback address only and has a new password for each launch, so another program on the machine can't use it. Requests the browser makes before its extension is in place are refused. A sweep may reach internal addresses only while every site in it is internal, so a public page never gets them.
+
+A page can't open a second tab in a run. A link or form that names a new window opens in the tab the persona is in.
+
+`internal/egress/browser_test.go` tries each way out that we know of, in both browsers, and checks that nothing arrives. Browsers add new ones, so tell us if you find one that's missing. [SECURITY.md](../SECURITY.md) says how.
 
 ### Exfiltration through the model provider
 
@@ -159,6 +175,12 @@ A hostile page may still be able to deny a run this way. The engine doesn't retr
 A record repeats hostile page text in events, step notes and `steps.jsonl`.
 
 Event extracts are short, single-line and stripped of invisible characters. The schema marks them as data.
+
+A run folder can also come from someone else, such as a colleague or a build artefact. The files beside a record are opened only when they are ordinary files inside that folder, and only up to a size limit. A link, a pipe or a path that leads out of the folder is refused. That covers the screenshots and `steps.jsonl` a report or a review reads, and the `review-log.jsonl` a review writes. A hard link looks the same as an ordinary file, so it isn't caught.
+
+Text from a page, a model or a record is printed on the terminal as plain text, one line at a time. Control characters become spaces, so the text can't move the cursor, set the clipboard or print a line that looks like Dummy Run's own. The JSON files keep the text as it was, so clean it yourself if you print it.
+
+The Markdown reports escape that text too, so it can't add a link, a picture, HTML or a heading. A bare web address in the text stays as it is. A site such as GitHub turns it into a link that shows where it goes. A name after an `@` also stays, so read a report before you paste it somewhere that tells people when they are named.
 
 Any model that reads a record still has to fence it and treat it as data. Any tool that renders a title or an extract, such as a dashboard, must escape it.
 

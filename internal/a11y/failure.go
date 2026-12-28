@@ -36,6 +36,9 @@ type FailureProbe struct {
 	Announcement string `json:"announcement,omitempty"`
 	// Changed says the page's visible text differs from a normal load.
 	Changed bool `json:"changed"`
+
+	// refused is how many of Stopped the browser's own guard refused.
+	refused int
 }
 
 // liveTextJS reads the text of the page's live regions and alerts, and the whole page's visible text.
@@ -211,6 +214,8 @@ func probeFailures(ctx context.Context, conn *bidi.Conn, u string, vp Viewport, 
 	if err := conn.Subscribe(ctx, []string{"network.beforeRequestSent"}, cx); err != nil {
 		return nil, err
 	}
+	var refused atomic.Int32
+	defer conn.OnRefused(func(bidi.Refusal) { refused.Add(1) })()
 	in, err := conn.AddInterceptInContexts(ctx, []string{cx}, "beforeRequestSent")
 	if err != nil {
 		return nil, err
@@ -247,7 +252,10 @@ func probeFailures(ctx context.Context, conn *bidi.Conn, u string, vp Viewport, 
 	if g.err != nil {
 		return nil, fmt.Errorf("answer a request: %w", g.err)
 	}
-	p := &FailureProbe{Failed: int(g.failed.Load()), Stopped: int(g.stopped.Load()), Changed: failed.Text != normal.Text}
+	for deadline := time.Now().Add(2 * time.Second); conn.RefusalsPending() && time.Now().Before(deadline); {
+		time.Sleep(20 * time.Millisecond)
+	}
+	p := &FailureProbe{Failed: int(g.failed.Load()), Stopped: int(g.stopped.Load() + refused.Load()), Changed: failed.Text != normal.Text, refused: int(refused.Load())}
 	if failed.Live != "" && failed.Live != normal.Live {
 		p.Announced = true
 		p.Announcement = cut(failed.Live, 300)

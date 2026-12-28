@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/dummy-run/dummy-run/internal/bidi"
+	"github.com/dummy-run/dummy-run/internal/egress"
 	"github.com/dummy-run/dummy-run/internal/page"
 	"github.com/dummy-run/dummy-run/internal/visual"
 )
@@ -136,7 +137,7 @@ func TestMaskLeavesNothingBehind(t *testing.T) {
 		t.Run(browser, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 			defer cancel()
-			p, err := page.Open(ctx, page.Options{Browser: browser, Headless: true, Width: 800, Height: 600})
+			p, err := page.Open(ctx, page.Options{Browser: browser, Egress: egress.Anything(), Headless: true, Width: 800, Height: 600})
 			if err != nil {
 				t.Fatal(err)
 			}

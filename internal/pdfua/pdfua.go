@@ -12,6 +12,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/dummy-run/dummy-run/internal/childenv"
 )
 
 // ErrNoVeraPDF means no veraPDF program was found.
@@ -56,6 +58,7 @@ func Check(ctx context.Context, verapdf string, files ...string) ([]Result, erro
 	args := append([]string{"--flavour", "ua1", "--format", "json"}, files...)
 	var out, stderr bytes.Buffer
 	cmd := exec.CommandContext(ctx, verapdf, args...) //nolint:gosec // veraPDF is the program the user chose // nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command -- the path comes from DUMMYRUN_VERAPDF or PATH, never from a page
+	cmd.Env = childenv.Clean()
 	cmd.Stdout, cmd.Stderr = &out, &stderr
 	runErr := cmd.Run()
 	if ctx.Err() != nil {

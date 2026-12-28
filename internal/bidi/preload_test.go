@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/dummy-run/dummy-run/internal/bidi"
+	"github.com/dummy-run/dummy-run/internal/egress"
 )
 
 // A page that asks the browser to fetch the next page ahead of a click gets nothing fetched: such a request would skip
@@ -31,7 +32,7 @@ func TestNoPagesAreFetchedAhead(t *testing.T) {
 			ahead.Store(0)
 			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 			defer cancel()
-			b, err := bidi.Launch(ctx, bidi.LaunchOptions{Browser: browser, Headless: true})
+			b, err := bidi.Launch(ctx, bidi.LaunchOptions{Browser: browser, Headless: true, Egress: egress.Anything()})
 			if err != nil {
 				t.Fatal(err)
 			}

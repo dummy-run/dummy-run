@@ -840,7 +840,7 @@ func TestFindingCardsAreInPlainWords(t *testing.T) {
 }
 
 func TestMarkdownCellsHoldFreeText(t *testing.T) {
-	if got := mdCell("a | b\nc"); got != `a \| b c` {
+	if got := mdText("a | b\nc"); got != `a \| b c` {
 		t.Errorf("cell is %q", got)
 	}
 	if got := whenText(Scope{StartedAt: "2026-10-16T10:00:00Z"}); got != "on 16 October 2026" {
@@ -863,8 +863,8 @@ func TestMarkdownFindingWithoutALocation(t *testing.T) {
 	if !strings.Contains(out, ".\n\n| | |\n|---|---|") && !strings.Contains(out, "\n\n\n| | |\n|---|---|") {
 		t.Error("a finding with no location should still start its table on its own line")
 	}
-	if strings.Contains(out, "evidence line one\nline") || strings.Contains(out, "`two`") {
-		t.Error("newlines and backticks in free text should be flattened in the technical details")
+	if !strings.Contains(out, "; evidence line one line `two`; ") {
+		t.Error("newlines in free text should be flattened in the technical details")
 	}
 }
 

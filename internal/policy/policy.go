@@ -87,7 +87,7 @@ func (t Target) Validate() error {
 func (t Target) HostAllowed(host string) bool {
 	host = normHost(host)
 	for _, h := range t.AllowedHosts {
-		if name, _ := splitEntry(h); name == host {
+		if name, _ := SplitEntry(h); name == host {
 			return true
 		}
 	}
@@ -110,7 +110,7 @@ func (t Target) OriginAllowed(scheme, host, port string) bool {
 		}
 	}
 	for _, h := range t.AllowedHosts {
-		name, p := splitEntry(h)
+		name, p := SplitEntry(h)
 		if name != host {
 			continue
 		}
@@ -123,8 +123,8 @@ func (t Target) OriginAllowed(scheme, host, port string) bool {
 
 func normHost(h string) string { return strings.ToLower(strings.TrimSuffix(h, ".")) }
 
-// splitEntry splits an allow-list entry into a lower-case host and an optional port.
-func splitEntry(e string) (host, port string) {
+// SplitEntry splits an allow-list entry into a lower-case host and an optional port.
+func SplitEntry(e string) (host, port string) {
 	e = strings.ToLower(strings.TrimSpace(e))
 	if strings.Count(e, ":") == 1 {
 		host, port, _ = strings.Cut(e, ":")

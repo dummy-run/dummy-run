@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Dummy Run guard",
+  "description": "Refuses the requests a Dummy Run target does not allow.",
+  "version": "1.0",
+  "permissions": ["declarativeNetRequest", "webRequest", "webRequestAuthProvider"],
+  "host_permissions": ["<all_urls>"],
+  "declarative_net_request": {
+    "rule_resources": [{ "id": "defaults", "enabled": true, "path": "defaults.json" }]
+  }
+}

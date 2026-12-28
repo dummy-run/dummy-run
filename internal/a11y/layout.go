@@ -169,7 +169,8 @@ func shoot(ctx context.Context, conn *bidi.Conn, cx, dir string, res *PageResult
 				continue
 			}
 			name := screenshotName(dir, res, f.Rule, ni)
-			if err := os.WriteFile(name, png, 0o600); err != nil {
+			// Renamed into place, so a link that has this name is replaced and never written through.
+			if err := replaceFile(dir, name, png); err != nil {
 				continue
 			}
 			f.Nodes[ni].Screenshot = name

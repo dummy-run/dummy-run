@@ -2,9 +2,10 @@
 // matching chromedriver, and a pinned Firefox on Linux. They live in a per-user cache, so a first run needs
 // no hand-matched chromedriver.
 //
-// versions.json is the single source of truth for the pins and their SHA-256 hashes. A test checks it against
-// .github/workflows/engine.yml and docker/Dockerfile. Chrome for Testing publishes no hashes, so the file
-// holds the ones taken from the files at the pinned version, and every download is checked against them.
+// versions.json is the single source of truth for the pins and their SHA-256 hashes. The workflows read it, and a
+// test checks docker/Dockerfile against it. bin/browser-pins update moves the pins. Chrome for Testing publishes no
+// SHA-256 hashes, so the file holds the ones taken from the files at the pinned version, and every download is
+// checked against them.
 package browsers
 
 import (
@@ -27,6 +28,7 @@ var versionsJSON []byte
 type Versions struct {
 	ChromeForTesting string            `json:"chrome_for_testing"`
 	Firefox          string            `json:"firefox"`
+	PinnedOn         string            `json:"pinned_on"` // the day the versions were chosen, as 2026-12-28
 	Chrome           map[string]string `json:"chrome"`
 	Chromedriver     map[string]string `json:"chromedriver"`
 	FirefoxLinux     map[string]string `json:"firefox_linux"`

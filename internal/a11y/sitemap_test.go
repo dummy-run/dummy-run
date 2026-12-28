@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -86,5 +87,64 @@ func TestFetchSitemapChecksRedirectTargets(t *testing.T) {
 		if h == "/private.xml" {
 			t.Error("the refused address was requested")
 		}
+	}
+}
+
+type sitemapSite map[string]string
+
+func (m sitemapSite) RoundTrip(r *http.Request) (*http.Response, error) {
+	res := &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Request: r, Body: io.NopCloser(strings.NewReader(m[r.URL.String()]))}
+	if to, ok := strings.CutPrefix(m[r.URL.String()], "to "); ok {
+		res.StatusCode = http.StatusFound
+		res.Header.Set("Location", to)
+	}
+	return res, nil
+}
+
+// The addresses are literal, so nothing here looks a name up.
+func TestAPublicSitemapCantLeadInside(t *testing.T) {
+	ctx := t.Context()
+	client := &http.Client{Transport: sitemapSite{
+		"https://93.184.216.34/index.xml": `<sitemapindex><sitemap><loc>http://127.0.0.1:1/more.xml</loc></sitemap></sitemapindex>`,
+		"https://93.184.216.34/moved.xml": "to http://169.254.169.254/latest",
+		"http://127.0.0.1:1/index.xml":    `<sitemapindex><sitemap><loc>http://127.0.0.1:1/more.xml</loc></sitemap></sitemapindex>`,
+		"http://127.0.0.1:1/more.xml":     `<urlset><url><loc>http://127.0.0.1:1/a</loc></url></urlset>`,
+	}}
+	for _, from := range []string{"https://93.184.216.34/index.xml", "https://93.184.216.34/moved.xml"} {
+		if got, err := FetchSitemap(ctx, client, from, nil); err == nil || !strings.Contains(err.Error(), "private network") {
+			t.Errorf("%s: %v, %v, want it refused", from, got, err)
+		}
+	}
+	if got, err := FetchSitemap(ctx, client, "http://127.0.0.1:1/index.xml", nil); err != nil || len(got) != 1 {
+		t.Errorf("a local sitemap: %v, %v", got, err)
+	}
+
+	pages := []string{"https://93.184.216.34/", "http://localhost:3000/", "http://10.0.0.7/a", "http://10.0.0.7/b", "http://[::1]/"}
+	kept, dropped := DropInternal(ctx, "https://93.184.216.34/sitemap.xml", pages)
+	if !reflect.DeepEqual(kept, pages[:1]) || !reflect.DeepEqual(dropped, pages[1:]) {
+		t.Errorf("from a public sitemap: kept %v, dropped %v", kept, dropped)
+	}
+	if kept, dropped = DropInternal(ctx, "http://localhost/sitemap.xml", pages); len(kept) != len(pages) || len(dropped) != 0 {
+		t.Errorf("from a local sitemap: kept %v, dropped %v", kept, dropped)
+	}
+}
+
+func TestASweepIsPublicOrPrivateNotBoth(t *testing.T) {
+	const public = "https://93.184.216.34/"
+	for _, c := range []struct {
+		urls []string
+		ok   bool
+	}{
+		{[]string{public, "https://1.1.1.1/"}, true},
+		{[]string{"http://localhost:3000/", "http://10.0.0.7/"}, true},
+		{[]string{public, "http://localhost:3000/"}, false},
+		{[]string{"http://192.168.1.1/", public}, false},
+	} {
+		if err := oneSide(t.Context(), c.urls); (err == nil) != c.ok {
+			t.Errorf("%v: %v, want allowed %v", c.urls, err, c.ok)
+		}
+	}
+	if _, err := Run(t.Context(), Config{URLs: []string{public, "http://localhost:1/"}, Browser: "chrome"}); err == nil || !strings.Contains(err.Error(), "separately") {
+		t.Errorf("a mixed sweep started: %v", err)
 	}
 }

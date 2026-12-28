@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dummy-run/dummy-run/internal/egress"
 	"github.com/dummy-run/dummy-run/internal/page"
 )
 
@@ -59,7 +60,7 @@ func TestClickHitsWhatIsOnTop(t *testing.T) {
 		t.Run(browser, func(t *testing.T) {
 			ctx := context.Background()
 			octx, cancel := context.WithTimeout(ctx, 90*time.Second)
-			p, err := page.Open(octx, page.Options{Browser: browser, Headless: true, Width: 1000, Height: 800,
+			p, err := page.Open(octx, page.Options{Browser: browser, Egress: egress.Anything(), Headless: true, Width: 1000, Height: 800,
 				Hosts: []string{"127.0.0.1"}})
 			cancel()
 			if err != nil {
@@ -143,7 +144,7 @@ func TestClickOnALinkThatWraps(t *testing.T) {
 		t.Run(browser, func(t *testing.T) {
 			ctx := context.Background()
 			octx, cancel := context.WithTimeout(ctx, 90*time.Second)
-			p, err := page.Open(octx, page.Options{Browser: browser, Headless: true, Width: 1000, Height: 800,
+			p, err := page.Open(octx, page.Options{Browser: browser, Headless: true, Width: 1000, Height: 800, Egress: egress.Anything(),
 				Hosts: []string{"127.0.0.1"}})
 			cancel()
 			if err != nil {

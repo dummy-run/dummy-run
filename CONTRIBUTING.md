@@ -95,7 +95,7 @@ Every Monday the `Mutation` workflow checks how well the unit tests catch change
 [gremlins](https://github.com/go-gremlins/gremlins). It makes one small change at a time, such as `>` to `>=`
 or `+` to `-`, and runs the package's tests. A change the tests catch is killed. One they still pass has lived,
 and is a gap in the tests. A change on a line no test runs is not covered. The workflow splits the packages
-between four jobs and writes a summary: the counts, each package's test efficacy (killed over killed and lived)
+between eight jobs and writes a summary: the counts, each package's test efficacy (killed over killed and lived)
 and the files with the most changes that lived. No count of surviving mutants fails it, since the counts are
 for you to read, though a job that can't set up or list the packages does fail. The benchmark and the
 confidence table are left out, since their tests check measured numbers. Browser tests skip there, so a
@@ -105,9 +105,13 @@ To run it yourself, install gremlins 0.6.0 and pass an output directory, and opt
 
 ```sh
 go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0
-bin/mutation mutation 0 4
+bin/mutation mutation 0 8
 bin/mutation-summary mutation
 ```
+
+Some changes make a loop allocate for ever, and one of those can fill a machine's memory. On Linux each process is
+limited to 4 GB, or `MUTATION_MEMORY_MB`, and two changes run at once, or `MUTATION_WORKERS`. macOS has no such
+limit, so run it in a Linux container there.
 
 Some tests use rapid to check a rule over thousands of random inputs. Their names start with `TestProperty`
 or `TestMetamorphic`. A property test compares the code with an independent reading of the same rule, such

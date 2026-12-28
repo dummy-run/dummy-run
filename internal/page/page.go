@@ -13,12 +13,15 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/dummy-run/dummy-run/internal/access"
 	"github.com/dummy-run/dummy-run/internal/bidi"
+	"github.com/dummy-run/dummy-run/internal/egress"
+	"github.com/dummy-run/dummy-run/internal/onetab"
 )
 
 //go:embed look.js
@@ -69,6 +72,9 @@ type Request struct {
 	// Navigation is true for a document load, in the persona's tab, a frame or a pop-up: what policy.Navigation
 	// means. Everything else, images, styles, scripts, media and fetches, is a subresource.
 	Navigation bool
+	// Refused is true when the browser has refused the request already, and the hook is asked only for the reason. An
+	// exception that is good for one request isn't spent on it.
+	Refused bool
 }
 
 // isTopNavigation decides whether a request loads a document: into the persona's tab, a frame or a pop-up. It
@@ -127,6 +133,8 @@ type Options struct {
 	// Basic auth challenges from them. Nil does neither.
 	Access *access.Resolved
 	Launch bidi.LaunchOptions
+	// Egress says what the browser may reach, for the requests no interception sees. It is required.
+	Egress *egress.Config
 	// BlockSocketEvents are socket.io event names, with "*" and "?" wildcards, that the page may not send. The
 	// engine drops them in the page, over a WebSocket or HTTP long-polling, and reports each as blocked.
 	BlockSocketEvents []string
@@ -274,6 +282,11 @@ type Page struct {
 	zoom          int
 	textScale     int
 	screenReader  bool
+	// refusals counts what onRefused has noted since the last look, so a page that keeps trying can't fill the record.
+	refusals int
+	// refused are the addresses of the last requests the run refused, without the scheme, so a console message about
+	// one isn't taken for a fault of the site.
+	refused []string
 	// navBlocked is set when the run refuses a navigation of the page itself during an action.
 	navBlocked bool
 	// ax is Chrome's accessibility tree for this tab, read before each look. It stays off in Firefox.
@@ -296,7 +309,7 @@ func (p *Page) DrainProblems() (blocked []string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	blocked = uniq(p.blocked)
-	p.consoleErrors, p.failed, p.blocked = nil, nil, nil
+	p.consoleErrors, p.failed, p.blocked, p.refusals = nil, nil, nil, 0
 	p.status = 0
 	return blocked
 }
@@ -313,6 +326,7 @@ func Open(ctx context.Context, opts Options) (*Page, error) {
 	lo := opts.Launch
 	lo.Browser = opts.Browser
 	lo.Headless = opts.Headless
+	lo.Egress = opts.Egress
 	if opts.TextScale > 100 {
 		var err error
 		if lo, err = bidi.WithTextScale(lo, opts.TextScale); err != nil {
@@ -342,6 +356,13 @@ func (p *Page) setup(ctx context.Context, opts Options) error {
 	c.OnBeforeRequestSent(p.onBeforeRequest)
 	c.OnResponseCompleted(p.onResponse)
 	c.OnFetchError(p.onFetchError)
+	c.OnRefused(p.onRefused)
+	if err := onetab.Keep(ctx, c, p.onNewWindow); err != nil {
+		return fmt.Errorf("keep pages to one tab: %w", err)
+	}
+	if _, err := onetab.CloseOpened(ctx, c, nil, nil); err != nil {
+		return fmt.Errorf("keep pages to one tab: %w", err)
+	}
 	if err := c.Subscribe(ctx, []string{"log.entryAdded", "network.beforeRequestSent",
 		"network.responseCompleted", "network.fetchError"}); err != nil {
 		return err
@@ -403,15 +424,23 @@ func (p *Page) onLog(e bidi.LogEntry) {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if note := p.turnedOff(e.Text); note != "" {
+		p.noteRefusal(note)
+		return
+	}
 	if len(p.consoleErrors) < 50 {
 		p.consoleErrors = append(p.consoleErrors, firstLine(e.Text))
 	}
 }
 
 func (p *Page) onBeforeRequest(e bidi.BeforeRequestSent) {
-	p.mu.Lock()
-	p.inflight[e.Request.Request] = true
-	p.mu.Unlock()
+	// Chrome reports the request for a service worker's script and never that it finished, so a step that waited for it
+	// would always wait the full settleWait. No tab owns that request: its context is its own ID.
+	if e.Context != "" && e.Context != e.Request.Request {
+		p.mu.Lock()
+		p.inflight[e.Request.Request] = true
+		p.mu.Unlock()
+	}
 	if !e.IsBlocked {
 		return
 	}
@@ -430,6 +459,7 @@ func (p *Page) decide(e bidi.BeforeRequestSent) {
 		p.mu.Lock()
 		p.blockedIDs[e.Request.Request] = true
 		p.blocked = append(p.blocked, fmt.Sprintf("%s %s (%s)", e.Request.Method, redact(e.Request.URL), d.Reason))
+		p.remember(e.Request.URL)
 		if e.Context == p.cx && nav {
 			p.navBlocked = true
 		}
@@ -472,13 +502,112 @@ func (p *Page) onFetchError(e bidi.FetchError) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	delete(p.inflight, e.Request.Request)
-	if p.blockedIDs[e.Request.Request] {
+	// A request the browser's guard or the engine's proxy refused is on its way to onRefused.
+	if p.blockedIDs[e.Request.Request] || p.conn.Refused(e) {
 		return
 	}
 	if strings.Contains(strings.ToLower(e.ErrorText), "abort") || strings.Contains(strings.ToLower(e.ErrorText), "cancel") {
 		return
 	}
-	p.failed = append(p.failed, fmt.Sprintf("%s %s", e.ErrorText, redact(e.Request.URL)))
+	text := e.ErrorText
+	if why := p.conn.WhyFailed(e.Request.URL); why != "" {
+		text = "could not connect: " + why + ":"
+	}
+	p.failed = append(p.failed, fmt.Sprintf("%s %s", text, redact(e.Request.URL)))
+}
+
+// maxRefusals is how many refusals one step notes.
+const maxRefusals = 100
+
+// onRefused notes a request that the browser's guard or the engine's proxy refused, in the same way as one the request
+// hook blocks. These are the requests the hook never sees, such as a shared worker's, and in Chrome every write the
+// target doesn't allow.
+func (p *Page) onRefused(r bidi.Refusal) {
+	method := r.Method
+	if method == "" {
+		method = http.MethodGet
+	}
+	reason := r.Reason
+	if p.hook != nil {
+		if d := p.hook(Request{Method: method, URL: r.URL, Navigation: r.Navigation, Refused: true}); d.Block {
+			reason = d.Reason
+		}
+	}
+	if reason == "" {
+		reason = "the target's rules"
+	}
+	if r.Method == "" {
+		method = "connection to"
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if r.Navigation && r.Context == p.cx {
+		p.navBlocked = true
+	}
+	p.remember(r.URL)
+	p.noteRefusal(fmt.Sprintf("%s %s (%s)", method, redact(r.URL), reason))
+}
+
+// remember keeps the address of a refused request. The caller holds mu.
+func (p *Page) remember(rawURL string) {
+	_, addr, ok := strings.Cut(rawURL, "://")
+	if !ok || addr == "" {
+		return
+	}
+	addr, _, _ = strings.Cut(addr, "#")
+	// A console message is cut short, so a long address is matched by its start.
+	if len(addr) > 150 {
+		addr = addr[:150]
+	}
+	if p.refused = append(p.refused, addr); len(p.refused) > maxRefusals {
+		p.refused = p.refused[1:]
+	}
+}
+
+// turnedOff says which part of the browser a console message misses when the run has turned that part off, or nothing.
+// The site isn't at fault for it.
+func (p *Page) turnedOff(text string) string {
+	switch {
+	case strings.HasPrefix(text, "WebRTC: ICE failed"):
+		return "WebRTC connection (the test lets a page connect only through its own proxy)"
+	case strings.Contains(text, "FedCM is not supported"):
+		return "the browser's own sign-in chooser (the test turns it off)"
+	case p.browser.NoServiceWorkers && strings.Contains(text, "navigator.serviceWorker is undefined"):
+		return "a service worker (the test turns them off in Firefox on a read-only target)"
+	}
+	return ""
+}
+
+// vague are the console messages a browser gives for a request that failed, without saying which.
+var vague = []string{"NetworkError when attempting to fetch resource", "Failed to fetch", "net::ERR_FAILED", "net::ERR_TUNNEL_CONNECTION_FAILED"}
+
+// siteErrors are the step's console errors without those that only say a request the run refused has failed. One that
+// doesn't name its request is left out when the run refused something and nothing else failed. The caller holds mu.
+func (p *Page) siteErrors() []string {
+	var out []string
+	for _, e := range p.consoleErrors {
+		ours := strings.Contains(e, "net::ERR_BLOCKED_BY_CLIENT") ||
+			slices.ContainsFunc(p.refused, func(addr string) bool { return strings.Contains(e, addr) }) ||
+			len(p.blocked) > 0 && len(p.failed) == 0 && slices.ContainsFunc(vague, func(v string) bool { return strings.Contains(e, v) })
+		if !ours {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// onNewWindow notes a window.open that was refused.
+func (p *Page) onNewWindow(rawURL string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.noteRefusal(fmt.Sprintf("window.open %s (the test stays in one tab)", redact(rawURL)))
+}
+
+// noteRefusal adds to the step's blocked requests. The caller holds mu.
+func (p *Page) noteRefusal(s string) {
+	if p.refusals++; p.refusals <= maxRefusals {
+		p.blocked = append(p.blocked, s)
+	}
 }
 
 var secretParam = regexp.MustCompile(`([?&][^=&]*(?:pass|token|secret|key|code|auth)[^=&]*=)[^&#]*`)
@@ -728,6 +857,9 @@ func (p *Page) settle(ctx context.Context) {
 		p.mu.Lock()
 		n := len(p.inflight)
 		p.mu.Unlock()
+		if p.conn.RefusalsPending() {
+			n++
+		}
 		ready := false
 		if v, err := p.conn.Evaluate(ctx, p.cx, "document.readyState"); err == nil {
 			s, _ := v.String()
@@ -789,11 +921,11 @@ func (p *Page) observe(ctx context.Context, obs *Observation) {
 		}
 	}
 	p.mu.Lock()
-	obs.ConsoleErrors = uniq(p.consoleErrors)
+	obs.ConsoleErrors = uniq(p.siteErrors())
 	obs.FailedRequests = uniq(p.failed)
 	obs.Blocked = uniq(p.blocked)
 	obs.Status = p.status
-	p.consoleErrors, p.failed, p.blocked = nil, nil, nil
+	p.consoleErrors, p.failed, p.blocked, p.refusals = nil, nil, nil, 0
 	if obs.Snapshot != nil {
 		p.controls = obs.Snapshot.Controls
 	}

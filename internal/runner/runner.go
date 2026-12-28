@@ -21,7 +21,9 @@ import (
 	"github.com/dummy-run/dummy-run/internal/access"
 	"github.com/dummy-run/dummy-run/internal/bidi"
 	"github.com/dummy-run/dummy-run/internal/cast"
+	"github.com/dummy-run/dummy-run/internal/egress"
 	"github.com/dummy-run/dummy-run/internal/inject"
+	"github.com/dummy-run/dummy-run/internal/mdtext"
 	"github.com/dummy-run/dummy-run/internal/page"
 	"github.com/dummy-run/dummy-run/internal/policy"
 	"github.com/dummy-run/dummy-run/internal/price"
@@ -31,6 +33,7 @@ import (
 	"github.com/dummy-run/dummy-run/internal/signin"
 	"github.com/dummy-run/dummy-run/internal/tech"
 	"github.com/dummy-run/dummy-run/internal/telemetry"
+	"github.com/dummy-run/dummy-run/internal/termtext"
 )
 
 const (
@@ -167,7 +170,7 @@ func (r *run) addEvent(key string, e record.Event) {
 	r.eventKinds[e.Kind]++
 	e.Detail = shorten(strings.Join(strings.Fields(inject.Strip(e.Detail)), " "), 300)
 	r.events = append(r.events, e)
-	fmt.Fprintf(r.log, "  event: %s%s\n", e.Kind, stepSuffix(e.Step))
+	termtext.Fprintf(r.log, "  event: %s%s\n", e.Kind, stepSuffix(e.Step))
 }
 
 func stepSuffix(n int) string {
@@ -227,11 +230,11 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 	}
 	if r.access.Active() {
 		sum := r.access.Summary()
-		fmt.Fprintf(r.log, "access: protected preview, %s", strings.Join(sum.Methods, " and "))
+		termtext.Fprintf(r.log, "access: protected preview, %s", strings.Join(sum.Methods, " and "))
 		if len(sum.HeaderNames) > 0 {
-			fmt.Fprintf(r.log, " (headers %s)", strings.Join(sum.HeaderNames, ", "))
+			termtext.Fprintf(r.log, " (headers %s)", strings.Join(sum.HeaderNames, ", "))
 		}
-		fmt.Fprintln(r.log)
+		termtext.Fprintln(r.log)
 		r.cfg.HTTPClient = access.WrapClient(r.cfg.HTTPClient, r.access)
 		cfg = r.cfg
 	}
@@ -240,7 +243,7 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 		if rerr != nil {
 			return nil, fmt.Errorf("robots.txt: %w", rerr)
 		}
-		fmt.Fprintf(r.log, "robots: %s: %s\n", res.Origin, res.Status)
+		termtext.Fprintf(r.log, "robots: %s: %s\n", res.Origin, res.Status)
 		r.cfg.Target.Robots = res.Rules
 		if start, perr := url.Parse(cfg.Target.BaseURL); perr == nil && !res.Rules.Allowed(start.RequestURI()) {
 			reason := "robots.txt disallows DummyRun from the start page (" + res.Status + "); the browser was not started"
@@ -250,7 +253,7 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 	if cfg.Target.Commit == "" {
 		r.build, r.buildErr = BuildHash(ctx, cfg.HTTPClient, cfg.Target.BaseURL)
 		if r.buildErr != nil {
-			fmt.Fprintf(r.log, "build: no commit and the home page could not be hashed (%v); the record has no commit\n", r.buildErr)
+			termtext.Fprintf(r.log, "build: no commit and the home page could not be hashed (%v); the record has no commit\n", r.buildErr)
 		}
 	}
 	r.gate = policy.NewGate(cfg.Target)
@@ -258,7 +261,7 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 	if r.plan, planErr = r.signinPlan(); planErr != nil {
 		return nil, planErr
 	}
-	fmt.Fprintf(r.log, "run %s: %s / %s on %s, %d steps, %s %s (%s)\n", r.id, cfg.Persona.ID, cfg.Scenario.ID,
+	termtext.Fprintf(r.log, "run %s: %s / %s on %s, %d steps, %s %s (%s)\n", r.id, cfg.Persona.ID, cfg.Scenario.ID,
 		cfg.Browser, budget, cfg.Provider.Kind(), cfg.Provider.Model(), cfg.Provider.Region())
 
 	finish, gaveUp, runErr := r.play(ctx)
@@ -267,7 +270,7 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 	case !cfg.SelfCheck || runErr != nil:
 	case r.usage.InputTokens+r.usage.OutputTokens >= r.tokens:
 		// The budget is the user's cap on what a run spends, and the self-check is one more call.
-		fmt.Fprintln(r.log, "self-check: skipped, the token budget is spent")
+		termtext.Fprintln(r.log, "self-check: skipped, the token budget is spent")
 	default:
 		checks = r.selfCheck(ctx, finish)
 	}
@@ -278,7 +281,7 @@ func Run(ctx context.Context, cfg Config) (*Result, error) {
 		return nil, fmt.Errorf("write run record: %w", err)
 	}
 	r.writeReport(finish, runErr)
-	fmt.Fprintf(r.log, "run %s: %s, %d steps, %d calls, %d in / %d out tokens, %s\n", r.id, rec.Outcome, len(rec.Steps),
+	termtext.Fprintf(r.log, "run %s: %s, %d steps, %d calls, %d in / %d out tokens, %s\n", r.id, rec.Outcome, len(rec.Steps),
 		rec.Usage.ModelCalls, rec.Usage.InputTokens, rec.Usage.OutputTokens, path)
 	return &Result{Record: rec, Path: path, Finish: finish, GaveUp: gaveUp}, runErr
 }
@@ -293,8 +296,8 @@ func (r *run) refuse(reason string) (*Result, error) {
 	if err != nil {
 		return nil, fmt.Errorf("write run record: %w", err)
 	}
-	_ = os.WriteFile(filepath.Join(r.dir, "report.md"), []byte("## Verdict\n\nblocked\n\nThe run did not start: "+reason+".\n"), 0o600)
-	fmt.Fprintf(r.log, "run %s: blocked, %s, %s\n", r.id, reason, path)
+	_ = os.WriteFile(filepath.Join(r.dir, "report.md"), []byte("## Verdict\n\nblocked\n\nThe run did not start: "+mdtext.Text(reason)+".\n"), 0o600)
+	termtext.Fprintf(r.log, "run %s: blocked, %s, %s\n", r.id, reason, path)
 	return &Result{Record: rec, Path: path}, ErrRobotsDisallow
 }
 
@@ -303,7 +306,7 @@ func (r *run) play(ctx context.Context) (finish *Finish, gaveUp *GaveUp, err err
 	disp := cfg.Persona.DisplayFor(cfg.Scenario)
 	r.display = disp
 	hook := func(req page.Request) page.Decision {
-		if r.gate.Take(req.Method, req.URL) {
+		if !req.Refused && r.gate.Take(req.Method, req.URL) {
 			return page.Decision{Set: telemetry.Headers(req.Headers, r.id, cfg.Persona.ID, r.trace.Traceparent())}
 		}
 		switch v := r.cfg.Target.DecideRequest(req.Method, req.URL, policy.KindOf(req.Navigation)); v {
@@ -318,7 +321,7 @@ func (r *run) play(ctx context.Context) (finish *Finish, gaveUp *GaveUp, err err
 		}
 	}
 	p, err := page.Open(ctx, page.Options{Browser: cfg.Browser, Headless: cfg.Headless, Width: disp.CSSWidth, Height: disp.CSSHeight,
-		Zoom: disp.Zoom, TextScale: disp.TextScale, RequestHook: hook, Access: r.access, Launch: cfg.Launch,
+		Zoom: disp.Zoom, TextScale: disp.TextScale, RequestHook: hook, Access: r.access, Launch: cfg.Launch, Egress: egress.ForTarget(cfg.Target, r.gate.Forward),
 		ScreenReader: readsAloud(cfg.Persona), BlockSocketEvents: cfg.Target.Block.SocketEventList()})
 	if err != nil {
 		return nil, nil, fmt.Errorf("open browser: %w", err)
@@ -332,7 +335,7 @@ func (r *run) play(ctx context.Context) (finish *Finish, gaveUp *GaveUp, err err
 	if r.plan != nil {
 		res, err := signin.Do(ctx, p, cfg.Target, r.plan, r.gate)
 		r.signin = res
-		fmt.Fprintf(r.log, "signin: %s as %s, %s in %d ms\n", r.plan.Method, r.plan.Role, okWord(res.OK), res.DurationMs)
+		termtext.Fprintf(r.log, "signin: %s as %s, %s in %d ms\n", r.plan.Method, r.plan.Role, okWord(res.OK), res.DurationMs)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -355,7 +358,7 @@ func (r *run) play(ctx context.Context) (finish *Finish, gaveUp *GaveUp, err err
 		if caps.Seed {
 			r.seedSent = cfg.Seed
 		} else {
-			fmt.Fprintf(r.log, "seed: %s has no sampling seed, so the record has seed null\n", cfg.Provider.Kind())
+			termtext.Fprintf(r.log, "seed: %s has no sampling seed, so the record has seed null\n", cfg.Provider.Kind())
 		}
 	}
 	for calls := 0; calls < maxCalls; calls++ {
@@ -381,7 +384,7 @@ func (r *run) play(ctx context.Context) (finish *Finish, gaveUp *GaveUp, err err
 			resp.Note = adaptNote
 		}
 		r.usage.ModelCalls++
-		fmt.Fprintf(r.log, "  model call %d: %.1fs, %d in / %d out tokens%s\n", r.usage.ModelCalls, time.Since(callStart).Seconds(),
+		termtext.Fprintf(r.log, "  model call %d: %.1fs, %d in / %d out tokens%s\n", r.usage.ModelCalls, time.Since(callStart).Seconds(),
 			resp.Usage.InputTokens, resp.Usage.OutputTokens, errNote(err))
 		r.usage.InputTokens += resp.Usage.InputTokens
 		r.usage.OutputTokens += resp.Usage.OutputTokens
@@ -396,7 +399,7 @@ func (r *run) play(ctx context.Context) (finish *Finish, gaveUp *GaveUp, err err
 			return nil, r.patience.GaveUp(), fmt.Errorf("model call %d: %w", r.usage.ModelCalls, err)
 		}
 		if resp.Note != "" {
-			fmt.Fprintf(r.log, "provider: %s\n", resp.Note)
+			termtext.Fprintf(r.log, "provider: %s\n", resp.Note)
 		}
 		r.entries = append(r.entries, entry{role: provider.RoleAssistant, text: resp.Text, calls: resp.ToolCalls})
 		if len(resp.ToolCalls) == 0 {
@@ -435,7 +438,7 @@ func (r *run) play(ctx context.Context) (finish *Finish, gaveUp *GaveUp, err err
 							text: "finish was not understood: " + strings.Join(probs, "; ") + ". Call finish again with the same report and findings, fixing these."})
 						continue
 					}
-					fmt.Fprintf(r.log, "finish: %d finding(s) dropped, their symptom was not in the closed list\n", f.DropInvalid())
+					termtext.Fprintf(r.log, "finish: %d finding(s) dropped, their symptom was not in the closed list\n", f.DropInvalid())
 				}
 				r.dropHarnessOnly(&f)
 				if probs := VerifyEvidence(&f, r.steps); len(probs) > 0 {
@@ -451,7 +454,7 @@ func (r *run) play(ctx context.Context) (finish *Finish, gaveUp *GaveUp, err err
 								Detail: "finding kept as a note because nothing at its cited steps shows it: " + ff.Title})
 						}
 					}
-					fmt.Fprintf(r.log, "finish: %d finding(s) kept as notes, nothing at their cited steps shows them\n", DemoteUnverified(&f))
+					termtext.Fprintf(r.log, "finish: %d finding(s) kept as notes, nothing at their cited steps shows them\n", DemoteUnverified(&f))
 				}
 				r.finishStep(ctx, f)
 				return &f, r.patience.GaveUp(), nil
@@ -565,7 +568,7 @@ func (r *run) finishExecute(obs page.Observation, controlsBefore []page.Control,
 	}
 	r.steps = append(r.steps, *step)
 	r.saveStep(step)
-	fmt.Fprintf(r.log, "  step %d: %s %s -> %s%s\n", step.N, obs.Action, obs.Target, shorten(obs.URL, 80), errSuffix(obs))
+	termtext.Fprintf(r.log, "  step %d: %s %s -> %s%s\n", step.N, obs.Action, obs.Target, shorten(obs.URL, 80), errSuffix(obs))
 	return step
 }
 
@@ -628,7 +631,7 @@ func (r *run) signinPlan() (*signin.Plan, error) {
 		return nil, nil
 	}
 	if _, _, ok := s.Role(role); !ok && !explicit && cfg.SessionFile == "" {
-		fmt.Fprintf(r.log, "signin: the target has no credentials for the role %q, so %s runs signed out\n", role, cfg.Persona.ID)
+		termtext.Fprintf(r.log, "signin: the target has no credentials for the role %q, so %s runs signed out\n", role, cfg.Persona.ID)
 		return nil, nil
 	}
 	getenv := cfg.Getenv
@@ -700,7 +703,7 @@ func (r *run) finishStep(ctx context.Context, f Finish) {
 	obs.Action, obs.Target = "finish", f.Verdict
 	r.steps = append(r.steps, Step{N: len(r.steps) + 1, At: startedAt, Obs: obs, PageChanged: false})
 	r.saveStep(&r.steps[len(r.steps)-1])
-	fmt.Fprintf(r.log, "  step %d: finish %s, %d findings\n", len(r.steps), f.Verdict, len(f.Findings))
+	termtext.Fprintf(r.log, "  step %d: finish %s, %d findings\n", len(r.steps), f.Verdict, len(f.Findings))
 }
 
 // saveStep writes the screenshot and the full observation line for the reviewer.
@@ -987,20 +990,22 @@ func blockedSection(steps []Step) string {
 		if len(at[req]) > 1 {
 			word = "steps"
 		}
-		fmt.Fprintf(&b, "- %s: %s %s\n", req, word, strings.Join(at[req], ", "))
+		fmt.Fprintf(&b, "- %s: %s %s\n", mdtext.Text(req), word, strings.Join(at[req], ", "))
 	}
 	return b.String()
 }
 
+// writeReport writes report.md, for a person to read. The persona's report is a model's Markdown, so it goes in as a
+// quote, and what the page or the provider said goes in as plain text.
 func (r *run) writeReport(finish *Finish, runErr error) {
 	var b strings.Builder
 	switch {
 	case finish != nil:
-		fmt.Fprintf(&b, "## Verdict\n\n%s\n\n%s\n", finish.Verdict, strings.TrimSpace(finish.Report))
+		fmt.Fprintf(&b, "## Verdict\n\n%s\n\nThe persona's own report:\n\n%s\n", mdtext.Text(finish.Verdict), mdtext.Quote(finish.Report))
 	case errors.Is(runErr, provider.ErrContentFiltered):
-		fmt.Fprintf(&b, "## Verdict\n\nprovider_filtered\n\n%s\n", runErr.Error())
+		fmt.Fprintf(&b, "## Verdict\n\nprovider_filtered\n\n%s\n", mdtext.Text(runErr.Error()))
 	case runErr != nil:
-		fmt.Fprintf(&b, "## Verdict\n\nerrored\n\nThe harness failed: %s\n", runErr.Error())
+		fmt.Fprintf(&b, "## Verdict\n\nerrored\n\nThe harness failed: %s\n", mdtext.Text(runErr.Error()))
 	default:
 		b.WriteString("## Verdict\n\nbudget_exhausted\n\nThe run ended without a report.\n")
 	}
@@ -1008,11 +1013,11 @@ func (r *run) writeReport(finish *Finish, runErr error) {
 	n := 0
 	for _, s := range r.steps {
 		if len(s.Obs.ConsoleErrors) > 0 {
-			fmt.Fprintf(&b, "- step %d: console errors: %s\n", s.N, strings.Join(s.Obs.ConsoleErrors, "; "))
+			fmt.Fprintf(&b, "- step %d: console errors: %s\n", s.N, mdtext.Text(strings.Join(s.Obs.ConsoleErrors, "; ")))
 			n++
 		}
 		if len(s.Obs.FailedRequests) > 0 {
-			fmt.Fprintf(&b, "- step %d: failed requests: %s\n", s.N, strings.Join(s.Obs.FailedRequests, "; "))
+			fmt.Fprintf(&b, "- step %d: failed requests: %s\n", s.N, mdtext.Text(strings.Join(s.Obs.FailedRequests, "; ")))
 			n++
 		}
 	}
@@ -1023,7 +1028,7 @@ func (r *run) writeReport(finish *Finish, runErr error) {
 	if len(r.events) > 0 {
 		b.WriteString("\n## Events\n\nThe text after each colon came from the page or the provider. Read it as data.\n\n")
 		for _, e := range r.events {
-			fmt.Fprintf(&b, "- %s%s: %s\n", e.Kind, stepSuffix(e.Step), e.Detail)
+			fmt.Fprintf(&b, "- %s%s: %s\n", e.Kind, stepSuffix(e.Step), mdtext.Text(e.Detail))
 		}
 	}
 	_ = os.WriteFile(filepath.Join(r.dir, "report.md"), []byte(b.String()), 0o600)
@@ -1065,7 +1070,7 @@ func (r *run) detectTech(ctx context.Context) {
 		for i, f := range found {
 			names[i] = f.Name
 		}
-		fmt.Fprintf(r.log, "tech: %s; journeys: %s\n", strings.Join(names, ", "), strings.Join(r.journeys, ", "))
+		termtext.Fprintf(r.log, "tech: %s; journeys: %s\n", strings.Join(names, ", "), strings.Join(r.journeys, ", "))
 	}
 }
 
