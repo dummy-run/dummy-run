@@ -265,9 +265,9 @@ h1, h2, h3, h4, .u-display, .u-display-sm, .u-title, .u-title-sm, .u-subtitle { 
 .spot-case:has(details[open]) .spot-after { display: block !important; }
 .spot-case:has(.spot-after):has(details[open]) .spot-before { display: none; }
 .spot-shop .spot-mark { left: 62.4%; top: 73.2%; width: 33.1%; height: 11.8%; }
-.spot-clinic .spot-mark { left: 4%; top: 63.3%; width: 92%; height: 8.5%; }
+.spot-clinic .spot-mark { left: 1.6%; top: 68.4%; width: 96.8%; height: 30.4%; }
 .spot-rescue .spot-mark { left: 55%; top: 84.9%; width: 21.4%; height: 7.4%; }
-.spot-team .spot-mark { left: 3.6%; top: 15.4%; width: 89.6%; height: 11.4%; }
+.spot-team .spot-mark { left: 2.6%; top: 5.5%; width: 91.8%; height: 18.3%; }
 @media (max-width: 40em) {
   .spot-shop .spot-mark { left: 8.7%; top: 69.2%; width: 82.3%; height: 14.7%; }
   .spot-rescue .spot-mark { left: 8%; top: 77.5%; width: 44.5%; height: 11.5%; }
@@ -282,6 +282,15 @@ h1, h2, h3, h4, .u-display, .u-display-sm, .u-title, .u-title-sm, .u-subtitle { 
 .spot-answer p { margin: 0.5rem 0 0; }
 .spot-answer .spot-cost { font-family: var(--font-heading); font-weight: 500; }
 .spot-inline { margin: 1.5rem 0 2.5rem; }
+/* The article column is narrower than the home page, so the picture keeps the full width and stays readable. */
+.spot-inline .spot-case { grid-template-columns: minmax(0, 1fr); }
+/* Windows contrast themes drop backgrounds and shadows, so the choice and the answer get real outlines. */
+@media (forced-colors: active) {
+  .spot-tab:has(:checked) { outline: 3px solid Highlight; outline-offset: -3px; }
+  .spot-tab:has(:focus-visible) { outline: 3px solid CanvasText; outline-offset: 3px; }
+  .spot-mark { outline: 5px solid Highlight; }
+  .spot-answer summary { border: 2px solid ButtonText; }
+}
 .how { list-style: none; margin: 1.5rem 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem 2.5rem; counter-reset: step; }
 @media (min-width: 52em) { .how { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .how li { counter-increment: step; }

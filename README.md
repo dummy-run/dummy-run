@@ -28,7 +28,7 @@ This checkout looks fine. Kit wants to buy the tea, and he can't use a mouse.
 
 Kit can't pay. Tab takes him as far as the postcode, then skips straight past the button, because it only
 works with a mouse. The shop loses the sale and never hears why. An automatic accessibility check ran on the
-same page and found nothing wrong.
+same page and found nothing wrong. When we fixed the button and sent Kit back, he bought his tea.
 
 </details>
 
