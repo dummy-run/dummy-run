@@ -83,6 +83,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The terminal summary lists the plain language, HTML, Lighthouse and cookie banner checks that couldn't run.
 
 ### Security
+- Firefox no longer starts with the switch that lets a remote client run code in the browser itself. The engine never used it, and with Firefox 162 it opened one of Firefox's own pages in the first tab (code: `internal/bidi/launch.go`).
 - Built with Go 1.27.5 and golang.org/x/net 0.64.0, which fix flaws in net/http, HTTP/2, encoding/json, mime/multipart and HTML parsing that the engine's code reaches (GO-2026-6859, GO-2026-6860, GO-2026-6866, GO-2026-7037, GO-2026-7038, GO-2026-7039, GO-2026-7049, GO-2026-7051, GO-2026-7052). OpenTelemetry 1.48.0 fixes an attribute length limit that some text could get past. `dummyrun-otel` gets the same updates. Building from source now needs Go 1.27.5.
 
 ## [0.1.4] - 2026-10-24
