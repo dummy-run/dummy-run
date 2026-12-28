@@ -134,3 +134,51 @@ jobs:
       - name: No engine browser or profile directory is left behind
         if: always()
         run: go run ./cmd/dummyrun doctor
+
+  browser-suite:
+    name: Every browser test (${{ matrix.browser }}, ${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, firefox]
+        # a11y holds most of the tests, so it is split three ways.
+        part: [a11y-1, a11y-2, a11y-3, runner, rest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Install Chrome for Testing and chromedriver
+        env:
+          VERSION: ${{ env.CHROME_FOR_TESTING }}
+        run: |
+          set -euo pipefail
+          base="https://storage.googleapis.com/chrome-for-testing-public/${VERSION}/linux64"
+          curl -fsSLo chrome.zip "${base}/chrome-linux64.zip"
+          curl -fsSLo chromedriver.zip "${base}/chromedriver-linux64.zip"
+          unzip -q chrome.zip -d "$HOME/cft"
+          unzip -q chromedriver.zip -d "$HOME/cft"
+          echo "DUMMYRUN_CHROME=$HOME/cft/chrome-linux64/chrome" >> "$GITHUB_ENV"
+          echo "DUMMYRUN_CHROMEDRIVER=$HOME/cft/chromedriver-linux64/chromedriver" >> "$GITHUB_ENV"
+          "$HOME/cft/chrome-linux64/chrome" --version
+          "$HOME/cft/chromedriver-linux64/chromedriver" --version
+      - uses: browser-actions/setup-firefox@0bc507ddf224827e3b1af68e014d5e42ab93e795 # v1.7.2
+        with:
+          firefox-version: ${{ env.FIREFOX_VERSION }}
+      - name: Firefox version
+        run: |
+          firefox --version
+          echo "DUMMYRUN_FIREFOX=$(command -v firefox)" >> "$GITHUB_ENV"
+      - name: Run every test that opens a browser
+        env:
+          DUMMYRUN_BROWSERS: ${{ matrix.browser }}
+          PART: ${{ matrix.part }}
+        run: bin/browser-tests "$PART"
+      - name: No engine browser or profile directory is left behind
+        if: always()
+        run: go run ./cmd/dummyrun doctor
