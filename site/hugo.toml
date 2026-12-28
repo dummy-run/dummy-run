@@ -6,7 +6,7 @@ disableKinds = ["taxonomy", "term", "rss"]
 timeout = "120s"
 
 [params]
-  description = "AI plays your users and tries your app before your customers do."
+  description = "Crash-test your site before your customers do."
   repo = "https://github.com/dummy-run/dummy-run"
 
 # The free-scan waitlist form. It stays hidden, and nothing from the page reaches the API or Cloudflare

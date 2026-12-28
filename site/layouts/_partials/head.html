@@ -1,7 +1,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {{- $title := .Site.Title -}}
-{{- if .IsHome }}{{ $title = printf "%s | AI plays your users and tries your app" .Site.Title }}{{ else }}{{ $title = printf "%s | %s" .Title .Site.Title }}{{ end -}}
+{{- if .IsHome }}{{ $title = printf "%s | Crash-test your site before your customers do" .Site.Title }}{{ else }}{{ $title = printf "%s | %s" .Title .Site.Title }}{{ end -}}
 <title>{{ $title }}</title>
 {{- $desc := .Description | default .Params.lead | default .Summary | default .Site.Params.description | plainify | truncate 200 -}}
 {{- if and .Params.from_repo (not .Description) }}{{ $desc = printf "%s. %s. From the Dummy Run docs." .Title (strings.TrimSuffix "." $desc) }}{{ end -}}

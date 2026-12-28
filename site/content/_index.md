@@ -1,4 +1,4 @@
 ---
 title: Dummy Run
-description: AI plays your users and tries your app before your customers do. Dummy Run signs a fictional user into a preview of your app and reports what broke, what confused it and what its role should not have seen.
+description: Crash-test your site before your customers do. Dummy Run sends made-up users to try real jobs in a real browser, and shows you where they got stuck, with a screenshot of each problem.
 ---

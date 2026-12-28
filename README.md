@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="brand/logo/readme-header-dark.svg">
-    <img src="brand/logo/readme-header-light.svg" width="800" alt="Dummy Run. AI plays your users and tries your app before your customers do.">
+    <img src="brand/logo/readme-header-light.svg" width="800" alt="Dummy Run. Crash-test your site before your customers do.">
   </picture>
 </p>
 
