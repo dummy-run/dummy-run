@@ -96,10 +96,12 @@ func internalName(host string) bool {
 }
 
 // specialUse are ranges outside the standard library's checks that are not public destinations: "this network",
-// carrier-grade NAT (RFC 6598), IETF protocol assignments, benchmarking and the reserved block.
+// carrier-grade NAT (RFC 6598), IETF protocol assignments, benchmarking, the reserved block and the address of Azure's
+// own host. In IPv6 they are the old site-local and IPv4-compatible ranges, and NAT64 inside one network (RFC 8215).
 var specialUse = func() []*net.IPNet {
 	var out []*net.IPNet
-	for _, c := range []string{"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "198.18.0.0/15", "240.0.0.0/4"} {
+	for _, c := range []string{"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "198.18.0.0/15", "240.0.0.0/4", "168.63.129.16/32",
+		"fec0::/10", "::/96", "64:ff9b:1::/48"} {
 		_, n, _ := net.ParseCIDR(c)
 		out = append(out, n)
 	}
@@ -112,6 +114,19 @@ var (
 	_, sixToFour, _ = net.ParseCIDR("2002::/16")
 )
 
+// EmbeddedIPv4 is the IPv4 address a NAT64 or 6to4 address leads to, or nil.
+func EmbeddedIPv4(ip net.IP) net.IP {
+	switch {
+	case ip.To4() != nil:
+		return nil
+	case nat64.Contains(ip):
+		return ip[12:16]
+	case sixToFour.Contains(ip):
+		return ip[2:6]
+	}
+	return nil
+}
+
 // InternalIP reports whether an address is not a public destination: loopback, private, link-local or special use.
 func InternalIP(ip net.IP) bool { return internalIP(ip) }
 
@@ -121,10 +136,8 @@ func internalIP(ip net.IP) bool {
 	}
 	if v4 := ip.To4(); v4 != nil {
 		ip = v4
-	} else if nat64.Contains(ip) {
-		return internalIP(ip[12:16])
-	} else if sixToFour.Contains(ip) {
-		return internalIP(ip[2:6])
+	} else if v4 := EmbeddedIPv4(ip); v4 != nil {
+		return internalIP(v4)
 	}
 	if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
 		ip.IsInterfaceLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified() {

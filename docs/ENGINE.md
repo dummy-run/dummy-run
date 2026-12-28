@@ -1119,7 +1119,8 @@ dummyrun a11y --browser chrome --sitemap https://example.com/sitemap.xml \
   or an API call made as the page loads or when a check presses a control, fails before it leaves the browser. That
   holds for a worker's requests and a new window's too. A WebSocket opens only to the sites of the pages you sweep, on any
   of their subdomains. As in a [run](#read-only-policy), the browser's connections go through the engine's proxy. A page on a public site can't
-  load anything from an internal address. With
+  load anything from an internal address. A sweep of a private site can, so one sweep can't hold both kinds: give the
+  public and the private pages to separate sweeps. With
   `--respect-robots`, no tab loads a page that robots.txt disallows either. A page can't open a window of its own:
   `window.open` does nothing and returns null, and a form, link or `<base>` that names a new window is sent to the
   page's own tab, where the guard decides it. That holds when the page's own script sets the target as the link is
@@ -1138,7 +1139,8 @@ dummyrun a11y --browser chrome --sitemap https://example.com/sitemap.xml \
   journeys' tab isn't counted. The failure probe's `failure_probe.stopped` counts the requests it failed for their
   method. A page load that robots.txt refused there isn't counted.
 - Pages. Give URLs, a sitemap or both. A sitemap index is followed one level down. `--rebase URL` moves every
-  sitemap address onto another origin, so you can test a local copy of a site from its live sitemap.
+  sitemap address onto another origin, so you can test a local copy of a site from its live sitemap. Without it, pages
+  that a public sitemap lists on a private network are left out, and the sweep says how many.
 - Rules. The axe-core rules tagged WCAG 2.0, 2.1 and 2.2 at levels A and AA, plus axe's best-practice rules.
   A rule that has none of those WCAG level tags, such as `region` or `heading-order`, is advice: its results go
   to each page's `advice` list and the summary's `advice_nodes`, never to `violations`, and they never fail the

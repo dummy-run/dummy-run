@@ -185,3 +185,16 @@ func TestKindOfAndTargetOrigin(t *testing.T) {
 		t.Error("TargetOrigin is wrong")
 	}
 }
+
+func TestInternalIP(t *testing.T) {
+	for ip, want := range map[string]bool{
+		"93.184.216.34": false, "2606:4700::1111": false, "64:ff9b::5db8:d822": false, "2002:5db8:d822::1": false,
+		"127.0.0.1": true, "::1": true, "::ffff:10.0.0.7": true, "::127.0.0.1": true, "fec0::1": true, "fd00:ec2::254": true,
+		"168.63.129.16": true, "192.0.0.192": true, "100.100.100.200": true, "198.18.0.1": true,
+		"64:ff9b::7f00:1": true, "64:ff9b::a83f:8110": true, "64:ff9b:1::a9fe:a9fe": true, "2002:7f00:1::": true,
+	} {
+		if got := InternalIP(net.ParseIP(ip)); got != want {
+			t.Errorf("%s: internal %v, want %v", ip, got, want)
+		}
+	}
+}

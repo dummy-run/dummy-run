@@ -476,6 +476,9 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 	if cfg.Settle == 0 {
 		cfg.Settle = 300 * time.Millisecond
 	}
+	if err := oneSide(ctx, cfg.URLs); err != nil {
+		return nil, err
+	}
 	rep := &Report{Tool: "dummyrun a11y", Browser: cfg.Browser, Tags: Tags, AdviceTags: AdviceTags, Identify: cfg.Identify, RespectRobots: cfg.RespectRobots,
 		StartedAt: time.Now().UTC().Format(time.RFC3339)}
 	defer func() { rep.EndedAt = time.Now().UTC().Format(time.RFC3339) }()

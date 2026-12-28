@@ -128,12 +128,18 @@ func chromeMethod(m string) string {
 	return "other"
 }
 
-// chromePath leaves out what a filter would read as more than a plain character.
+// chromePath is a path as a filter. It stops at the first character that a filter reads as more than itself or that an
+// address may hold in another form, and lets anything stand before a slash, since a doubled slash means the same.
 func chromePath(p string) string {
-	if i := strings.IndexAny(p, "*|^"); i >= 0 {
-		return p[:i]
+	if i := strings.IndexFunc(p, func(c rune) bool {
+		return (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9') && !strings.ContainsRune("/-._~", c)
+	}); i >= 0 {
+		p = p[:i]
 	}
-	return p
+	if p == "" {
+		return p
+	}
+	return p[:1] + strings.ReplaceAll(p[1:], "/", "*/")
 }
 
 func plainHosts(in []string) []string {

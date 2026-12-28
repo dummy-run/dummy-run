@@ -64,7 +64,8 @@ type Config struct {
 	// Hosts are the target's own hosts. The proxy looks them up as it starts, to learn which are internal, so a
 	// public one that later resolves to an internal address (DNS rebinding) is refused.
 	Hosts []string
-	// Nearby lets an internal target load from other internal hosts too, for a target with no list of hosts.
+	// Nearby is for a sweep, which has no list of hosts. It lets the pages load from other internal hosts too, as long
+	// as every one of Hosts is internal. When one is public, none of them may reach an internal address.
 	Nearby bool
 	// Request decides a request the proxy can read in full: plain HTTP, or a WebSocket without TLS, whose scheme is
 	// ws. It returns why the request is refused, or nothing.

@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/dummy-run/dummy-run/internal/childenv"
+	"github.com/dummy-run/dummy-run/internal/policy"
 )
 
 // LycheeVersion is the lychee release the container image ships and the docs name.
@@ -192,10 +193,6 @@ func firstLine(s string) string {
 	return s
 }
 
-// cgnat is the shared address space carriers and some clouds use inside their networks (RFC 6598), which IsPrivate
-// doesn't cover.
-var cgnat = &net.IPNet{IP: net.IPv4(100, 64, 0, 0), Mask: net.CIDRMask(10, 32)}
-
 // lookup resolves a host name. Tests replace it so they don't depend on the machine's DNS.
 var lookup = net.DefaultResolver.LookupIPAddr
 
@@ -240,7 +237,7 @@ func private(ctx context.Context, host string, onError bool) bool {
 	return false
 }
 
-// PrivateIP reports whether ip is on a loopback, private, shared or link-local network, or unspecified.
+// PrivateIP reports whether ip is anything but a public address, by the same list the browser's proxy uses.
 func PrivateIP(ip net.IP) bool {
-	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() || cgnat.Contains(ip)
+	return policy.InternalIP(ip)
 }

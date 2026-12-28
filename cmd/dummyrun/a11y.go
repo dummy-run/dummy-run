@@ -283,6 +283,11 @@ func a11yCmd(args []string) int {
 			if pages, err = a11y.Rebase(pages, *rebase); err != nil {
 				return fail(err)
 			}
+		} else {
+			var dropped []string
+			if pages, dropped = a11y.DropInternal(ctx, *sitemap, pages); len(dropped) > 0 {
+				termtext.Fprintf(os.Stderr, "dummyrun a11y: left out %d of the sitemap's pages, which are on a private network, such as %s\n", len(dropped), dropped[0])
+			}
 		}
 		urls = append(pages, urls...)
 	}

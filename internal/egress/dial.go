@@ -30,6 +30,7 @@ const (
 	reasonInternal = "a private or local address"
 	reasonMetadata = "a cloud metadata address"
 	reasonMoved    = "the host now resolves to a private or local address"
+	reasonMovedOut = "the host resolved to a private or local address, and now to a public one"
 )
 
 // metadata are addresses where a cloud machine reads its own identity, outside the link-local range that is refused
@@ -37,6 +38,9 @@ const (
 var metadata = []net.IP{net.ParseIP("fd00:ec2::254"), net.ParseIP("168.63.129.16"), net.ParseIP("100.100.100.200"), net.ParseIP("192.0.0.192")}
 
 func isMetadata(ip net.IP) bool {
+	if v4 := policy.EmbeddedIPv4(ip); v4 != nil {
+		ip = v4
+	}
 	if ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() {
 		return true
 	}
@@ -49,17 +53,11 @@ type resolver struct {
 	lookup policy.LookupFunc
 	mu     sync.Mutex
 	// kinds says, for each of the target's own hosts, whether it was internal when it was first looked up.
-	kinds map[string]*hostKind
-}
-
-type hostKind struct {
-	once     sync.Once
-	known    bool
-	internal bool
+	kinds map[string]bool
 }
 
 func newResolver(cfg Config) *resolver {
-	r := &resolver{cfg: cfg, lookup: cfg.Lookup, kinds: map[string]*hostKind{}}
+	r := &resolver{cfg: cfg, lookup: cfg.Lookup, kinds: map[string]bool{}}
 	if r.lookup == nil {
 		r.lookup = policy.LookupHost
 	}
@@ -73,84 +71,109 @@ func newResolver(cfg Config) *resolver {
 	return r
 }
 
-// internal reports whether one of the target's own hosts was internal when the browser started. A lookup that fails
-// isn't kept, so the next connection asks again.
+// InternalHost reports whether every address a host has is internal, and whether that is known. A nil lookup uses the
+// system resolver.
+func InternalHost(ctx context.Context, lookup policy.LookupFunc, host string) (internal, known bool) {
+	host = normHost(host)
+	if ip := net.ParseIP(host); ip != nil {
+		return policy.InternalIP(ip), true
+	}
+	if policy.InternalName(host) {
+		return true, true
+	}
+	if lookup == nil {
+		lookup = policy.LookupHost
+	}
+	ips, err := lookup(ctx, host)
+	if err != nil || len(ips) == 0 {
+		return false, false
+	}
+	return allInternal(ips), true
+}
+
+func allInternal(ips []net.IP) bool {
+	return !slices.ContainsFunc(ips, func(ip net.IP) bool { return !policy.InternalIP(ip) })
+}
+
+// internal reports whether one of the target's own hosts was internal when it was first looked up. A lookup that
+// fails isn't kept, so the next connection asks again.
 func (r *resolver) internal(ctx context.Context, host string) (internal, known bool) {
 	host = normHost(host)
 	r.mu.Lock()
-	k := r.kinds[host]
-	if k == nil {
-		k = &hostKind{}
-		r.kinds[host] = k
-	}
+	internal, known = r.kinds[host]
 	r.mu.Unlock()
-	k.once.Do(func() {
-		if ip := net.ParseIP(host); ip != nil {
-			k.internal, k.known = policy.InternalIP(ip), true
-			return
-		}
-		if policy.InternalName(host) {
-			k.internal, k.known = true, true
-			return
-		}
-		ips, err := r.lookup(ctx, host)
-		if err != nil || len(ips) == 0 {
-			return
-		}
-		k.known = true
-		k.internal = !slices.ContainsFunc(ips, func(ip net.IP) bool { return !policy.InternalIP(ip) })
-	})
-	if !k.known {
-		r.mu.Lock()
-		if r.kinds[host] == k {
-			delete(r.kinds, host)
-		}
-		r.mu.Unlock()
+	if known {
+		return internal, true
 	}
-	return k.internal, k.known
+	if internal, known = InternalHost(ctx, r.lookup, host); known {
+		internal = r.keep(host, internal)
+	}
+	return internal, known
 }
 
-// nearby reports whether the target is internal and may load from other internal hosts.
-func (r *resolver) nearby(ctx context.Context) bool {
+// keep records whether an own host is internal, unless that is known already, and returns what is known.
+func (r *resolver) keep(host string, internal bool) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if was, known := r.kinds[host]; known {
+		return was
+	}
+	r.kinds[host] = internal
+	return internal
+}
+
+// inside reports whether every page of a sweep is on an internal host, so the sweep may reach internal addresses. One
+// public host is enough to lose that, since its pages would get it too. A host that can't be looked up has no page to
+// load, so it doesn't count.
+func (r *resolver) inside(ctx context.Context) bool {
 	if !r.cfg.Nearby {
 		return false
 	}
+	some := false
 	for _, h := range r.cfg.Hosts {
-		if internal, _ := r.internal(ctx, h); internal {
-			return true
+		internal, known := r.internal(ctx, h)
+		if known && !internal {
+			return false
 		}
+		some = some || internal
 	}
-	return false
+	return some
 }
 
 // addresses looks a host up and returns the addresses a connection may use. It refuses the rest.
 func (r *resolver) addresses(ctx context.Context, scheme, host, port string) ([]net.IP, error) {
 	host = normHost(host)
 	own := r.cfg.Own(scheme, host, port)
+	// A run's own host may be internal. In a sweep that depends on the other pages as well.
+	mayBeInternal := func() bool { return own && !r.cfg.Nearby || r.inside(ctx) }
 	if ip := net.ParseIP(host); ip != nil {
 		switch {
-		case own || !policy.InternalIP(ip) && !isMetadata(ip):
+		case !policy.InternalIP(ip) && !isMetadata(ip), own && mayBeInternal():
 			return []net.IP{ip}, nil
 		case isMetadata(ip):
 			return nil, &refusedError{reasonMetadata}
-		case r.nearby(ctx):
+		case mayBeInternal():
 			return []net.IP{ip}, nil
 		}
 		return nil, &refusedError{reasonInternal}
 	}
-	mayBeInternal := false
-	switch {
-	case own:
-		internal, known := r.internal(ctx, host)
-		mayBeInternal = internal || !known
-	case r.nearby(ctx):
-		mayBeInternal = true
-	case policy.InternalName(host):
+	if policy.InternalName(host) && !mayBeInternal() {
 		return nil, &refusedError{reasonInternal}
 	}
 	ips, err := r.lookup(ctx, host)
 	if err != nil {
 		return nil, err
+	}
+	internalOK := false
+	if own && len(ips) > 0 {
+		was := r.keep(host, policy.InternalName(host) || allInternal(ips))
+		if r.cfg.Nearby && was && !policy.InternalName(host) && !allInternal(ips) {
+			// Its pages now come from outside, and the sweep may reach internal addresses.
+			return nil, &refusedError{reasonMovedOut}
+		}
+		internalOK = was && mayBeInternal()
+	} else if !own {
+		internalOK = mayBeInternal()
 	}
 	var out []net.IP
 	why := ""
@@ -158,9 +181,9 @@ func (r *resolver) addresses(ctx context.Context, scheme, host, port string) ([]
 		switch {
 		case isMetadata(ip):
 			why = reasonMetadata
-		case policy.InternalIP(ip) && !mayBeInternal:
+		case policy.InternalIP(ip) && !internalOK:
 			why = reasonInternal
-			if own {
+			if own && !r.cfg.Nearby {
 				why = reasonMoved
 			}
 		default:
@@ -183,6 +206,10 @@ func (r *resolver) permit(ctx context.Context, scheme, host, port string) error 
 	_, err := r.addresses(ctx, scheme, host, port)
 	if _, refused := err.(*refusedError); refused || err != nil && !r.cfg.Own(scheme, host, port) { //nolint:errorlint // addresses returns it unwrapped
 		return err
+	}
+	if err != nil && r.cfg.Nearby {
+		// Nothing says this page is internal, so the sweep can't count as inside any more.
+		r.keep(normHost(host), false)
 	}
 	return nil
 }

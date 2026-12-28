@@ -190,6 +190,7 @@ func TestAddressRules(t *testing.T) {
 			"shop.example": {public}, "cdn.example": {public}, "inside.example": {private}, "mixed.example": {{"93.184.216.34", "10.0.0.7"}},
 			"meta.example": {{"169.254.169.254"}}, "moves.example": {public, loopback}, "intranet.example": {private},
 			"asset.intranet.example": {private}, "local.example": {loopback},
+			"leaves.example": {loopback, public}, "azure.example": {{"168.63.129.16"}}, "nat64meta.example": {{"64:ff9b::a9fe:a9fe"}},
 		}}
 	}
 	for _, c := range []struct {
@@ -216,16 +217,31 @@ func TestAddressRules(t *testing.T) {
 		{"a private neighbour in a sweep", []string{"intranet.example"}, true, "asset.intranet.example", "443", ""},
 		{"a private host in a sweep of a public site", []string{"shop.example"}, true, "inside.example", "443", reasonInternal},
 		{"metadata in a sweep of a private site", []string{"intranet.example"}, true, "meta.example", "80", reasonMetadata},
+		{"Azure's own host in a sweep of a private site", []string{"intranet.example"}, true, "azure.example", "80", reasonMetadata},
+		{"metadata over NAT64 in a sweep of a private site", []string{"intranet.example"}, true, "nat64meta.example", "80", reasonMetadata},
+		{"a private host in a mixed sweep", []string{"shop.example", "intranet.example"}, true, "inside.example", "443", reasonInternal},
+		{"the private page itself in a mixed sweep", []string{"shop.example", "intranet.example"}, true, "intranet.example", "443", reasonInternal},
+		{"another port of localhost in a mixed sweep", []string{"shop.example", "localhost"}, true, "localhost", "8080", reasonInternal},
+		{"loopback in a mixed sweep", []string{"shop.example", "127.0.0.1"}, true, "127.0.0.1", "8080", reasonInternal},
+		{"a metadata page in a mixed sweep", []string{"shop.example", "169.254.169.254"}, true, "169.254.169.254", "80", reasonMetadata},
+		{"the public page in a mixed sweep", []string{"shop.example", "localhost"}, true, "shop.example", "443", ""},
+		{"a private page beside one with no address", []string{"intranet.example", "gone.example"}, true, "intranet.example", "443", ""},
+		{"a swept page that moves outside", []string{"leaves.example"}, true, "leaves.example", "443", reasonMovedOut},
+		{"a run's target that moves outside", []string{"leaves.example"}, false, "leaves.example", "443", ""},
 		{"a metadata name in the target", []string{"meta.example"}, false, "meta.example", "80", reasonMetadata},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			target := targetAt("https://"+c.allowed[0]+"/", c.allowed...)
 			cfg := ForTarget(target, nil)
 			if c.nearby {
-				cfg = ForSites([]string{"https://" + c.allowed[0] + "/"})
+				var pages []string
+				for _, h := range c.allowed {
+					pages = append(pages, "https://"+h+"/")
+				}
+				cfg = ForSites(pages)
 			}
 			cfg.Lookup = names().lookup
-			r := newResolver(*cfg)
+			r := &resolver{cfg: *cfg, lookup: cfg.Lookup, kinds: map[string]bool{}}
 			// The proxy looks the target up as it starts.
 			for _, h := range cfg.Hosts {
 				r.internal(t.Context(), h)
@@ -241,6 +257,23 @@ func TestAddressRules(t *testing.T) {
 				t.Errorf("%s: refused with %q, addresses %v, want %q", c.host, got, ips, c.want)
 			}
 		})
+	}
+}
+
+// A sweep through the user's own proxy can load a page this machine can't look up. That page may be public, so the
+// sweep mustn't count as inside after that.
+func TestAPageOnlyTheUpstreamCanFindIsNotInside(t *testing.T) {
+	cfg := ForSites([]string{"https://intranet.example/", "https://elsewhere.example/"})
+	cfg.Lookup = (&addresses{at: map[string][][]string{"intranet.example": {{"10.0.0.7"}}}}).lookup
+	r := &resolver{cfg: *cfg, lookup: cfg.Lookup, kinds: map[string]bool{}}
+	if err := r.permit(t.Context(), "https", "10.0.0.9", "443"); err != nil {
+		t.Fatalf("before the other page loads: %v", err)
+	}
+	if err := r.permit(t.Context(), "https", "elsewhere.example", "443"); err != nil {
+		t.Fatalf("the page itself: %v", err)
+	}
+	if err := r.permit(t.Context(), "https", "10.0.0.9", "443"); err == nil {
+		t.Error("an internal address is still allowed after a page of unknown origin loaded")
 	}
 }
 

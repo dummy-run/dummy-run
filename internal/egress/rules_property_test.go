@@ -157,3 +157,13 @@ func TestChromeRules(t *testing.T) {
 		t.Errorf("the sign-in rule: %+v %v", rule, ok)
 	}
 }
+
+func TestTheFilterForAnOversizedPattern(t *testing.T) {
+	for path, want := range map[string]string{
+		"/api/v1/tickets": "/api*/v1*/tickets", "/": "/", "/my file": "/my", "/a*b": "/a", "": "", "/x/": "/x*/",
+	} {
+		if got := chromePath(path); got != want {
+			t.Errorf("chromePath(%q) = %q, want %q", path, got, want)
+		}
+	}
+}

@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/dummy-run/dummy-run/internal/egress"
 )
 
 // maxSitemapBytes bounds one sitemap download.
@@ -76,30 +78,32 @@ func FetchSitemap(ctx context.Context, client *http.Client, loc string, allowed 
 	if client == nil {
 		client = &http.Client{Timeout: 30 * time.Second}
 	}
+	public := !internalURL(ctx, loc)
 	check := func(l string) error {
+		if l != loc && public && internalURL(ctx, l) {
+			return fmt.Errorf("sitemap %s leads to %s, which is on a private network", loc, l)
+		}
 		if allowed == nil {
 			return nil
 		}
 		return allowed(ctx, l)
 	}
-	if allowed != nil {
-		// A redirect is a new request, so it is checked before it is followed.
-		c := *client
-		prev := c.CheckRedirect
-		c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
-			if err := check(req.URL.String()); err != nil {
-				return err
-			}
-			if prev != nil {
-				return prev(req, via)
-			}
-			if len(via) >= 10 {
-				return errors.New("stopped after 10 redirects")
-			}
-			return nil
+	// A redirect is a new request, so it is checked before it is followed.
+	c := *client
+	prev := c.CheckRedirect
+	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if err := check(req.URL.String()); err != nil {
+			return err
 		}
-		client = &c
+		if prev != nil {
+			return prev(req, via)
+		}
+		if len(via) >= 10 {
+			return errors.New("stopped after 10 redirects")
+		}
+		return nil
 	}
+	client = &c
 	if err := check(loc); err != nil {
 		return nil, err
 	}
@@ -121,6 +125,64 @@ func FetchSitemap(ctx context.Context, client *http.Client, loc string, allowed 
 		pages = append(pages, more...)
 	}
 	return dedupe(pages), nil
+}
+
+// internalURL reports whether a URL's host is known to be on this machine or a private network.
+func internalURL(ctx context.Context, raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u.Hostname() == "" {
+		return false
+	}
+	internal, _ := egress.InternalHost(ctx, nil, u.Hostname())
+	return internal
+}
+
+// DropInternal leaves out the pages a public sitemap lists on a private network. A site mustn't be able to send the
+// sweep there.
+func DropInternal(ctx context.Context, sitemap string, pages []string) (kept, dropped []string) {
+	if internalURL(ctx, sitemap) {
+		return pages, nil
+	}
+	byHost := map[string]bool{}
+	for _, p := range pages {
+		host := ""
+		if u, err := url.Parse(p); err == nil {
+			host = u.Host
+		}
+		internal, seen := byHost[host]
+		if !seen {
+			internal = internalURL(ctx, p)
+			byHost[host] = internal
+		}
+		if internal {
+			dropped = append(dropped, p)
+		} else {
+			kept = append(kept, p)
+		}
+	}
+	return kept, dropped
+}
+
+// oneSide refuses a sweep of public and private sites together. The browser would keep every page from the private
+// addresses, the private site's own pages included.
+func oneSide(ctx context.Context, urls []string) error {
+	var inside, outside string
+	for _, raw := range urls {
+		u, err := url.Parse(raw)
+		if err != nil || u.Hostname() == "" || u.Hostname() == inside || u.Hostname() == outside {
+			continue
+		}
+		switch internal, known := egress.InternalHost(ctx, nil, u.Hostname()); {
+		case internal:
+			inside = u.Hostname()
+		case known:
+			outside = u.Hostname()
+		}
+		if inside != "" && outside != "" {
+			return fmt.Errorf("a11y: %s is on a private network and %s is public; sweep them separately, so no public page can reach the private network", inside, outside)
+		}
+	}
+	return nil
 }
 
 func fetchOne(ctx context.Context, client *http.Client, loc string) (pages, children []string, err error) {
