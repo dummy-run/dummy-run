@@ -125,7 +125,8 @@ Responses API for tools at all. OpenAI's function calling guide says GPT-6 Astra
 Two flags cover both cases, for `openai-compatible` and `azure`:
 
 - `--reasoning-effort none|minimal|low|medium|high|xhigh` sets the effort. Leave it out to use the model's default.
-- `--openai-api responses` switches from chat completions to the Responses API.
+- `--openai-api responses` switches from chat completions to the Responses API. When a model needs it, the
+  error names this flag.
 
 On the Responses API the engine sends the whole conversation with each call and sets `store` to false, so
 the service doesn't store the responses for later use. That isn't the same as zero data retention, which each vendor
