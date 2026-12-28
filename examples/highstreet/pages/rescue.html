@@ -1,0 +1,4 @@
+<!doctype html><html lang="en-GB"><head><title>Give to Bramble Bank Hedgehog Rescue</title>{{template "rescue-head"}}</head>
+<body><header>Bramble Bank Hedgehog Rescue</header><main><div>{{template "hog"}}</div><div><h1>Help a hedgehog through winter</h1><p>£10 feeds one small hedgehog for a week.</p>
+<form action="/rescue/give" method="post"><fieldset><legend>Choose an amount</legend><div class="amts"><label><input type="radio" name="amount" value="5">£5</label><label><input type="radio" name="amount" value="10" checked>£10</label><label><input type="radio" name="amount" value="25">£25</label></div></fieldset>
+{{if .Fixed}}<br><label class="reg"><input type="checkbox" name="regular" value="yes">Give this amount every month</label><button>Give now</button>{{else}}<button>Give now</button><label class="reg quiet"><input type="checkbox" name="regular" value="yes" checked>Make mine a regular monthly gift</label>{{end}}</form></div></main></body></html>

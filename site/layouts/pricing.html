@@ -1,7 +1,5 @@
 {{ define "main" }}
 {{- $repo := site.Params.repo -}}
-{{- /* Until the free scan page exists, its card shows the same state as the paid plans. */ -}}
-{{- $scan := site.GetPage "/scan" -}}
 <div class="pricing">
   <header class="pricing-head">
     {{ partial "breadcrumbs.html" . }}
@@ -13,26 +11,20 @@
     <h2 id="plans-heading" class="visually-hidden">The four plans</h2>
     <ul class="plans">
       {{- range .Params.plans }}
-      <li class="plan{{ if .pick }} is-pick{{ end }}">
+      <li class="plan">
         <article aria-labelledby="plan-{{ .key }}">
-          <header class="plan-head">
-            <h3 id="plan-{{ .key }}" class="plan-name">{{ .name }}</h3>
-            {{- if .pick }}<span class="plan-badge">Our pick</span>{{ end }}
-          </header>
-          <p class="plan-price">{{ with .prefix }}<span class="plan-prefix">{{ . }}</span> {{ end }}<span class="plan-amount">{{ .price }}</span> <span class="plan-unit">{{ .unit }}</span></p>
+          <h3 id="plan-{{ .key }}" class="plan-name">{{ .name }}</h3>
+          <p class="plan-price">{{ with .prefix }}<span class="plan-prefix">{{ . }}</span> {{ end }}<span class="plan-amount">{{ .price }}</span>{{ with .unit }} <span class="plan-unit">{{ . }}</span>{{ end }}</p>
+          <p class="plan-status">{{ .status }}</p>
           <p class="plan-for">{{ .for }}</p>
           <ul class="plan-list">
             {{- range .includes }}
             <li>{{ . }}</li>
             {{- end }}
           </ul>
-          <p class="plan-cta">
-            {{- if and (eq .cta.kind "link") (or (ne .cta.href "/scan/") $scan) }}
-            <a class="btn{{ if not .pick }}{{ if ne .key "scan" }} btn-quiet{{ end }}{{ end }}" href="{{ .cta.href }}">{{ .cta.label }}<span class="visually-hidden">: {{ .name }}</span></a>
-            {{- else }}
-            <span class="plan-soon">{{ if eq .cta.kind "link" }}Opening soon{{ else }}{{ .cta.label }}{{ end }}</span>
-            {{- end }}
-          </p>
+          {{- with .cta }}
+          <p class="plan-cta"><a class="btn{{ if not .main }} btn-quiet{{ end }}" href="{{ .href }}">{{ .label }}</a></p>
+          {{- end }}
         </article>
       </li>
       {{- end }}
@@ -43,12 +35,11 @@
     <div class="stage oss">
       <div class="oss-mark">{{ partial "mascot.html" (dict "name" "dummy-friendly" "class" "oss-mascot") }}</div>
       <div class="oss-copy">
-        <h2 id="oss-heading" class="u-title-sm">The engine is open source and free</h2>
-        <p class="band-lede">You don&rsquo;t have to buy anything. The engine is free under the Apache-2.0 licence, so you can install it, run personas against your own site and read every line of the code.</p>
+        <h2 id="oss-heading" class="u-title-sm">Or run it yourself, free</h2>
+        <p class="band-lede">Dummy Run is open source. Install it, try any of the eleven personas on your own site and read every line of the code.</p>
         <p class="actions">
-          <a class="btn" href="/start/">Install it</a>
+          <a class="btn btn-quiet btn-on-stage" href="/start/">Install it</a>
           <a class="btn btn-quiet btn-on-stage" href="{{ $repo }}">View it on GitHub</a>
-          <a class="btn btn-quiet btn-on-stage" href="/docs/licensing/">Read the licence</a>
         </p>
       </div>
     </div>
@@ -57,6 +48,14 @@
   <section class="band" aria-labelledby="faq-heading">
     <h2 id="faq-heading" class="u-title-sm">Questions about buying</h2>
     <dl class="faq">
+      <div>
+        <dt>Why pay when Dummy Run is free?</dt>
+        <dd>To get a finished report without installing anything, opening an AI account or learning a new tool. It has your own title and your client&rsquo;s name on it, so it&rsquo;s ready to pass on. If you&rsquo;re happy on a command line, <a href="/start/">run it yourself</a>.</dd>
+      </div>
+      <div>
+        <dt>Who checks the findings?</dt>
+        <dd>Software makes the findings in a scan, a full report and Watch, and each one is marked as not reviewed. In an audit, a person goes through them all. <a href="/audit/">About audits</a></dd>
+      </div>
       <div>
         <dt>Who is Paddle?</dt>
         <dd>Paddle.com sells the full report and Watch on our behalf as merchant of record. Paddle handles your payment, tax and refunds, its buyer terms apply to those purchases, and we never see your card number. Audits we invoice ourselves. <a href="/terms/">Terms</a></dd>
@@ -67,15 +66,14 @@
       </div>
       <div>
         <dt>Is the free scan really free?</dt>
-        <dd>Yes, it costs nothing. It isn&rsquo;t open yet{{ if $scan }}, so join the waitlist to hear when it is{{ end }}. Treat it as a useful first look rather than an audit.{{ if $scan }} <a href="/scan/">The free scan</a>{{ end }}</dd>
+        <dd>Yes, it costs nothing. It isn&rsquo;t open yet, so join the waitlist to hear when it is. <a href="/scan/">The free scan</a></dd>
       </div>
       <div>
-        <dt>Do you store my site&rsquo;s content?</dt>
-        <dd>The privacy page covers this site, the waitlist and purchases. The free scan only loads public pages, and it doesn&rsquo;t log in or submit forms. <a href="/privacy/">Privacy</a></dd>
+        <dt>Will it tell me my site is compliant?</dt>
+        <dd>No. Scans, reports and audits all look at a sample of your site, so none of them is a certificate that it meets WCAG or any law. They tell you what to fix first. <a href="/docs/ethics/">Ethics and limits</a></dd>
       </div>
     </dl>
     <p class="band-more">Other questions? Write to <a href="mailto:hello@dummyrun.dev">hello@dummyrun.dev</a>. The <a href="/refunds/">refund policy</a> and <a href="/terms/">terms</a> apply to every purchase.</p>
   </section>
-  {{ partial "page-source.html" . }}
 </div>
 {{ end }}

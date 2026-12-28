@@ -13,6 +13,12 @@ next:
   href: /personas/
 ---
 
+## Can you spot what's wrong?
+
+{{< spot "clinic" >}}
+
+That was a real run on a made-up site, with a problem we planted. [See the other three](/).
+
 ## Friction, with the screenshot
 
 {{< graphic name="finding-card" >}}

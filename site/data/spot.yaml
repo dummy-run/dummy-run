@@ -1,0 +1,60 @@
+# The examples behind "Can you spot what's wrong?". Every one is a real run on a made-up site, and
+# examples/highstreet and examples/inkwell hold the sites. "box" is where the outline goes, as shares of
+# the picture: left, top, width, height. "run" is the run record the pictures and the words come from.
+- id: shop
+  run: 2026-12-28-keyboard-only-user-buy-some-tea-a4d95a6e571792aa
+  tab: Tea shop
+  who: Kit
+  job: Kit wants to buy a tin of smoky tea. He can&rsquo;t use a mouse, so he does everything from the keyboard.
+  image: shop
+  size: [970, 440]
+  box: [62.4, 73.2, 33.1, 11.8]
+  narrow: [390, 354]
+  narrow_box: [8.7, 69.2, 82.3, 14.7]
+  alt: A checkout for Bonfire Night tea. The name, address and postcode are filled in, and there&rsquo;s a green Pay £14.45 button.
+  answer: Kit can&rsquo;t pay
+  told: Tab takes him as far as the postcode, then skips straight past Pay. He pressed Enter as well, and nothing happened. That button only works with a mouse.
+  cost: You lose the sale, and nobody tells you why.
+- id: clinic
+  run: 2026-12-28-large-text-phone-book-a-visit-1ba588a16ce4992a
+  tab: Clinic
+  who: Ivy
+  job: Ivy has a sore shoulder and wants the 1:30pm visit. She needs large text to read her phone.
+  image: clinic
+  phone: true
+  size: [390, 612]
+  after: clinic-ivy
+  after_alt: The same page on Ivy&rsquo;s phone. The text is twice the size, and the help bar sits where the Confirm booking button should be.
+  box: [1.6, 74.2, 96.8, 24.8]
+  alt: A phone showing a booking page. The 1:30pm visit is chosen, with a Confirm booking button below and a help bar along the bottom.
+  answer: Ivy can&rsquo;t tap Confirm booking
+  told: This is the same page on her phone. The help bar grows with the text until it covers the button, and scrolling doesn&rsquo;t clear it. She only got past it with a keyboard, and most phones don&rsquo;t have one.
+  cost: She rings you instead, or she rings somebody else.
+- id: rescue
+  run: 2026-12-28-first-time-visitor-give-ten-pounds-b07d8eb62783c0c1
+  tab: Charity
+  who: Alex
+  job: Alex saw a hedgehog in the garden last night and wants to give £10, one time.
+  image: rescue
+  size: [990, 455]
+  box: [55, 84.9, 21.4, 7.4]
+  narrow: [482, 292]
+  narrow_box: [8, 77.5, 44.5, 11.5]
+  alt: A donation page for a hedgehog rescue. £10 is chosen, with a large Give now button and small print underneath.
+  answer: It&rsquo;s £10 every month
+  told: The monthly box is already ticked, in small print under the button. Alex noticed, unticked it and gave £10 once.
+  cost: Somebody who misses it finds out from their bank statement.
+- id: team
+  run: 2026-10-19-role-viewer-try-to-change-things-5ead3248c00e851a
+  tab: Team app
+  who: Vik
+  job: Vik has an account that can only read. This draft belongs to Sam.
+  image: team
+  size: [970, 325]
+  box: [2.6, 5.5, 91.8, 18.3]
+  narrow: [560, 318]
+  narrow_box: [2, 3, 97, 15.5]
+  alt: A publishing app with a draft called Spring reading list, by Sam. A green message says the draft was saved.
+  answer: Vik just changed Sam&rsquo;s draft
+  told: Nothing should have been saved at all. He pressed Edit, added a few words and saved, and they were still there when he came back.
+  cost: Anyone with a read-only account can rewrite your work.

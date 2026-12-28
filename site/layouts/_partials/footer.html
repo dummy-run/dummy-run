@@ -13,39 +13,33 @@
         </ul>
       </div>
       <div>
-        <h2 class="footer-heading">Docs</h2>
+        <h2 class="footer-heading">Open source</h2>
         <ul>
-          <li><a href="/docs/">All docs</a></li>
-          <li><a href="/docs/ethics/">Ethics and limits</a></li>
-          <li><a href="/docs/architecture/">Architecture</a></li>
-          <li><a href="/docs/run-record/">Run record</a></li>
-          <li><a href="/docs/telemetry/">Telemetry</a></li>
-          <li><a href="/docs/grafana/">Grafana</a></li>
-        </ul>
-      </div>
-      <div>
-        <h2 class="footer-heading">Project</h2>
-        <ul>
+          <li><a href="/docs/">Docs</a></li>
           <li><a href="{{ .Site.Params.repo }}">GitHub</a></li>
-          <li><a href="/about/">About</a></li>
-          <li><a href="/docs/contributing/">Contributing</a></li>
-          <li><a href="{{ .Site.Params.repo }}/issues">Issues</a></li>
           <li><a href="{{ .Site.Params.repo }}/discussions">Discussions</a></li>
+          <li><a href="/docs/contributing/">Contributing</a></li>
+          <li><a href="/docs/licensing/">Licence</a></li>
         </ul>
       </div>
       <div>
-        <h2 class="footer-heading">Licence and security</h2>
+        <h2 class="footer-heading">About us</h2>
         <ul>
-          <li><a href="/docs/licensing/">Apache-2.0 licence</a></li>
-          <li><a href="/docs/trademarks/">Trademark policy</a></li>
+          <li><a href="/about/">About</a></li>
+          <li><a href="/docs/ethics/">Ethics and limits</a></li>
           <li><a href="/docs/security/">Report a vulnerability</a></li>
-          <li><a href="/terms/">Terms of service</a></li>
-          <li><a href="/privacy/">Privacy</a></li>
-          <li><a href="/refunds/">Refund policy</a></li>
           <li><a href="/scanner/">Dummy Run visited my site</a></li>
         </ul>
       </div>
+      <div>
+        <h2 class="footer-heading">Terms</h2>
+        <ul>
+          <li><a href="/terms/">Terms of service</a></li>
+          <li><a href="/privacy/">Privacy</a></li>
+          <li><a href="/refunds/">Refund policy</a></li>
+        </ul>
+      </div>
     </nav>
-    <p class="footer-note">Dummy Run (Joel Merrick, sole trader, United Kingdom). Contact <a href="mailto:hello@dummyrun.dev">hello@dummyrun.dev</a>. Paid services are sold through Paddle, our merchant of record. This site uses Cloudflare Web Analytics, which sets no cookies and doesn&rsquo;t track individual visitors. It loads one script from Cloudflare.{{ if and (or site.Params.waitlist_enabled site.Params.audit_form_enabled) site.Params.waitlist_turnstile_sitekey }} The sign-up and audit forms also load Cloudflare Turnstile, a check that you&rsquo;re human.{{ end }} The typefaces are Space Grotesk and Atkinson Hyperlegible Next, both under the SIL Open Font License 1.1. The site&rsquo;s own source is in <a href="{{ .Site.Params.repo }}/tree/main/site">site/</a>.</p>
+    <p class="footer-note">Dummy Run (Joel Merrick, sole trader, United Kingdom). Contact <a href="mailto:hello@dummyrun.dev">hello@dummyrun.dev</a>. Paid services are sold through Paddle, our merchant of record. This site uses Cloudflare Web Analytics, which sets no cookies and doesn&rsquo;t track individual visitors. It loads one script from Cloudflare.{{ if and (or site.Params.waitlist_enabled site.Params.audit_form_enabled) site.Params.waitlist_turnstile_sitekey }} The sign-up and audit forms also load Cloudflare Turnstile, a check that you&rsquo;re human.{{ end }}</p>
   </div>
 </footer>

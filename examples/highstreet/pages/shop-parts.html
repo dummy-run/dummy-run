@@ -1,0 +1,19 @@
+{{define "shop-head"}}<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}body{margin:0;font:1.0625rem/1.55 Georgia,"Times New Roman",serif;color:#1f2f27;background:#fff}
+a{color:#1f5a41}h1,h2{font-weight:400;line-height:1.15;margin:0}h1{font-size:2.4rem}h2{font-size:1.35rem}
+header{background:#1f4a38;color:#fff;padding:1rem 2rem}header a{color:#fff;text-decoration:none;font-size:1.5rem}
+main{max-width:62rem;margin:0 auto;padding:2.25rem 2rem}
+a:focus-visible,button:focus-visible,input:focus-visible,.pay:focus-visible{outline:3px solid #b3541e;outline-offset:3px}
+.teas{list-style:none;margin:2rem 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:1.5rem}
+.tin{height:9rem;border-radius:.5rem;display:grid;place-items:center;margin-bottom:1rem}.tin svg{height:6.5rem}
+.breakfast{background:#f3d9a8}.smoked{background:#d9b8a6}.mint{background:#bfdcc8}
+.teas p{margin:.35rem 0 1rem}
+button,.pay,.buy{display:inline-block;font:inherit;background:#1f4a38;color:#fff;border:0;border-radius:.4rem;padding:.7rem 1.4rem;cursor:pointer;text-decoration:none;text-align:center}
+.cols{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:3rem;margin-top:1.75rem}@media(max-width:40rem){.cols{grid-template-columns:1fr}}
+label{display:block;margin:0 0 1rem}input{display:block;width:100%;font:inherit;padding:.6rem .7rem;border:1px solid #6d7f75;border-radius:.4rem;margin-top:.25rem}
+.sum{background:#eef4ef;border-radius:.5rem;padding:1.5rem}.sum dl{display:grid;grid-template-columns:1fr auto;gap:.5rem 1rem;margin:1rem 0}.sum dd{margin:0}.sum .t{font-size:1.25rem;border-top:1px solid #9db3a6;padding-top:.6rem}
+.sum .pay,.sum button{width:100%;font-size:1.15rem}
+</style>{{end}}
+{{define "shop-bar"}}<header><a href="/shop/">Moss &amp; Kettle</a></header>{{end}}
+{{define "tin"}}<svg viewBox="0 0 60 70" aria-hidden="true"><rect x="8" y="12" width="44" height="54" rx="4" fill="#1f4a38"/><rect x="5" y="5" width="50" height="11" rx="3" fill="#163629"/><rect x="14" y="28" width="32" height="24" rx="2" fill="#fff"/><path d="M30 33c6 3 6 10 0 14c-6-4-6-11 0-14z" fill="#1f5a41"/></svg>{{end}}

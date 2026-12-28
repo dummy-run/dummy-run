@@ -1,0 +1,15 @@
+{{define "clinic-head"}}<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}body{margin:0;font:1rem/1.45 "Avenir Next",Avenir,"Segoe UI",sans-serif;color:#1c2540;background:#fff;{{if not .Fixed}}padding-bottom:56px{{end}}}
+header{padding:16px 20px;border-bottom:1px solid #d5daea;font-weight:700;color:#2b3f9e;font-size:1.1rem}
+main{max-width:34rem;margin:0 auto;padding:20px}h1{font-size:1.55rem;line-height:1.2;margin:0 0 .4rem}h2,legend{font-size:1.05rem;font-weight:700}
+.with{display:flex;gap:14px;align-items:center;background:#eef1fb;border-radius:14px;padding:14px;margin:16px 0}.with svg{width:52px;flex:none}.with p{margin:0}
+fieldset{border:0;margin:0 0 18px;padding:0}legend{padding:0;margin-bottom:10px}
+.slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr));gap:10px}
+.slots label{display:flex;gap:10px;align-items:center;border:1.5px solid #7c88b5;border-radius:12px;padding:13px 14px}.slots input{width:1.2em;height:1.2em;margin:0;accent-color:#2b3f9e;flex:none}
+.slots label:has(:checked){border-color:#2b3f9e;background:#eef1fb}
+button{width:100%;font:inherit;font-weight:700;font-size:1.05rem;color:#fff;background:#2b3f9e;border:0;border-radius:12px;padding:14px}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #b3541e;outline-offset:2px}
+.help{background:#1c2540;color:#fff;padding:12px 20px;{{if not .Fixed}}position:fixed;left:0;right:0;bottom:0{{end}}}.help a{color:#fff;font-weight:700}
+</style>{{end}}
+{{define "clinic-help"}}<aside class="help" aria-label="Help">Need a hand booking? Call us on <a href="tel:01632960123">01632 960123</a>, 8am to 6pm.</aside>{{end}}

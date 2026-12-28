@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="brand/logo/readme-header-dark.svg">
-    <img src="brand/logo/readme-header-light.svg" width="800" alt="Dummy Run. AI plays your users and tries your app before your customers do.">
+    <img src="brand/logo/readme-header-light.svg" width="800" alt="Dummy Run. Crash-test your site before your customers do.">
   </picture>
 </p>
 
@@ -16,6 +16,24 @@
 > New here? [docs/INSTALL.md](docs/INSTALL.md) gets you from download to your first run in a few commands:
 > `dummyrun browsers install`, set one API key, then `dummyrun try https://your-site`. The website is
 > [dummyrun.dev](https://dummyrun.dev).
+
+## Can you spot what's wrong?
+
+This checkout looks fine. Kit wants to buy the tea, and he can't use a mouse.
+
+<img src="site/static/spot/shop.webp" width="800" alt="A checkout with the address filled in and a green button that says Pay £14.45.">
+
+<details>
+<summary>Show me what Kit found</summary>
+
+Kit can't pay. Tab takes him as far as the postcode, then skips straight past the button, because it only
+works with a mouse. The shop loses the sale and never hears why. An automatic accessibility check ran on the
+same page and found nothing wrong. When we fixed the button and sent Kit back, he bought his tea.
+
+</details>
+
+Kit is one of eleven made-up visitors who come with Dummy Run. This was a real run on
+[a made-up shop](examples/highstreet/README.md) with a fault we planted, and you can send him round it yourself.
 
 ## How it works
 

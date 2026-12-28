@@ -1,0 +1,8 @@
+<!doctype html><html lang="en-GB"><head><title>Checkout, Moss &amp; Kettle</title>{{template "shop-head"}}</head>
+<body>{{template "shop-bar"}}<main><h1>Checkout</h1>
+{{/* nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token -- a Go template, with no sign-in and nothing stored */}}
+<form id="order" action="/shop/order" method="post"><input type="hidden" name="tea" value="{{.Tea.ID}}"><div class="cols">
+<div><h2>Where shall we send it?</h2><br><label>Full name<input name="name" autocomplete="off"></label><label>Address<input name="address" autocomplete="off"></label><label>Postcode<input name="postcode" autocomplete="off"></label></div>
+<div class="sum"><h2>Your order</h2><dl><dt>{{.Tea.Name}}, 100g</dt><dd>{{.Tea.Pounds}}</dd><dt>Delivery</dt><dd>£2.95</dd><dt class="t">Total</dt><dd class="t">{{.Tea.Total}}</dd></dl><p>Paying with the test card ending 4242.</p>
+{{if .Fixed}}<button>Pay {{.Tea.Total}}</button>{{else}}<div class="pay" onclick="document.getElementById('order').submit()">Pay {{.Tea.Total}}</div>{{end}}</div>
+</div></form></main></body></html>

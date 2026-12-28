@@ -1,6 +1,10 @@
 [files]
 extend-exclude = ["*.png", "*.svg", "LICENSES/*", "LICENSE", "internal/page/axe/*", "internal/page/engines/*.js", "internal/page/engines/qualweb/*", "internal/page/engines/alfa/package-lock.json", "internal/page/consent/*", "internal/page/screenreader/vsr.min.js", "internal/page/screenreader/build/package-lock.json", "testdata/benchmark/accessguru/*"]
 
+[default]
+# The sixteen hex digits at the end of a run ID
+extend-ignore-re = ["-[0-9a-f]{16}\\b"]
+
 [default.extend-words]
 # Firefox language group "x-beng" (Bengali) in internal/bidi/textscale.go
 beng = "beng"

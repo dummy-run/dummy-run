@@ -13,6 +13,12 @@ next:
   href: /start/
 ---
 
+## Can you spot what's wrong?
+
+{{< spot "clinic" >}}
+
+That was a real run on a made-up site, with a problem we planted. [See the other three](/).
+
 ## Install
 
 You need Go 1.27.5 or later. `dummyrun` plays a persona, and `dummyrun-otel` sends the run to any OpenTelemetry backend.

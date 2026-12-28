@@ -49,7 +49,8 @@ On the site, Dummy appears at most once a page and never in legal text. It sits 
 
 - 404, audit problem and waitlist problem: oops
 - Audit thanks and waitlist confirmed: thumbs up
-- Home free-scan section, free scan and About: friendly
+- Home, standing on the frame around the example run: found it
+- Free scan and About: friendly
 - Pricing open-source band and persona library: friendly
 - Docs landing: reading
 - Get started, beside the install step: keyboard

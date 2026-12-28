@@ -58,7 +58,7 @@ type card struct {
 }
 
 var cards = []card{
-	{"home", "AI plays your users before your customers do", "Fictional users with real roles try your preview and report what broke."},
+	{"home", "Crash-test your site before your customers do", "Made-up users try real jobs in a real browser, and you see where they got stuck."},
 	{"how-it-works", "How a run works", "A persona signs in, tries to get a job done and tells you where it got stuck."},
 	{"start", "Get started", "Install the command, send one persona to a site in read-only mode and read what it found."},
 	{"personas", "The persona library", "Ready-made personas for the users every site has. Copy the command that runs each one."},

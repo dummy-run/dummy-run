@@ -13,6 +13,12 @@ next:
   href: /start/
 ---
 
+## Can you spot what's wrong?
+
+{{< spot "shop" >}}
+
+That was a real run on a made-up site, with a problem we planted. [See the other three](/).
+
 ## Beside your scripted suite {#scripted-suite}
 
 Keep your suite. It's the right tool for regressions you can describe in advance. Dummy Run covers the other part, the jobs, roles and devices nobody wrote a script for.

@@ -1,0 +1,4 @@
+{{- /* One example inside a page: {{< spot "shop" >}} */ -}}
+{{- $id := .Get 0 -}}{{- $found := where hugo.Data.spot "id" $id -}}
+{{- if not $found }}{{ errorf "%s: no spot example called %q" .Position $id }}{{ end -}}
+<div class="spot-inline">{{ partial "spot-case.html" (dict "case" (index $found 0) "prefix" "spot-" "lazy" true) }}</div>

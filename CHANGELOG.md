@@ -5,6 +5,18 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- High Street, three small made-up sites to try Dummy Run on: a tea shop, a clinic and a hedgehog rescue. Each has one planted fault, and `-fixed` serves them without it (code: `examples/highstreet/`).
+
+### Changed
+- Dummy Run has a new line: "Crash-test your site before your customers do". It's on the home page, the README header and the link previews.
+- The home page at dummyrun.dev is shorter and opens with a question: can you spot what's wrong with this page? Pick a tea shop, a clinic, a charity or a team app, then see what a made-up visitor ran into there. Each one is a real run on a made-up site. Below that it shows how a run works and the three ways to get one: run it yourself, have us run it, or have us run it and check it.
+- The pricing page says how many pages and personas each plan covers. The audit page now describes an audit as it's done: personas try the journeys you choose, and a person checks every finding. The free scan page has one sign-up form instead of two.
+- Pricing is in the site's menu, and the main button is Get started. The footer has fewer links.
+
+### Fixed
+- Buttons and links on the site's dark panels show a clear outline when you reach them with the keyboard. In the light theme the outline was the same colour as the panel.
+
 ## [0.2.0] - 2026-12-28
 
 ### Security

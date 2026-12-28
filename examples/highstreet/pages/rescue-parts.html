@@ -1,0 +1,13 @@
+{{define "rescue-head"}}<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}body{margin:0;font:1.0625rem/1.55 "Gill Sans","Gill Sans MT",Calibri,sans-serif;color:#33202b;background:#fff}
+header{padding:1.1rem 2rem;font-size:1.35rem;font-weight:700;color:#7b1f4b}
+main{max-width:64rem;margin:0 auto;padding:1rem 2rem 2.5rem;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:3rem;align-items:center}@media(max-width:44rem){main{grid-template-columns:1fr}}
+h1{font-size:2.6rem;line-height:1.08;margin:0 0 .75rem}.pic{background:#fbd9c3;border-radius:1.25rem;padding:1.5rem}.pic svg{display:block;width:100%}
+form{background:#fdf1f5;border-radius:1.25rem;padding:1.75rem}fieldset{border:0;margin:0;padding:0}legend{font-weight:700;font-size:1.2rem;padding:0;margin-bottom:.8rem}
+.amts{display:grid;grid-template-columns:repeat(3,1fr);gap:.7rem}.amts label{position:relative;border:2px solid #7b1f4b;border-radius:.7rem;text-align:center;padding:.8rem;font-size:1.35rem;font-weight:700;color:#7b1f4b}.amts input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}.amts label:has(:checked){background:#7b1f4b;color:#fff}.amts label:has(:focus-visible){outline:3px solid #1c5fa8;outline-offset:3px}
+button{width:100%;font:inherit;font-weight:700;font-size:1.3rem;color:#fff;background:#b3224f;border:0;border-radius:.7rem;padding:.9rem;margin:1rem 0 .8rem;cursor:pointer}
+a:focus-visible,button:focus-visible,.reg input:focus-visible{outline:3px solid #1c5fa8;outline-offset:3px}
+.reg{display:flex;gap:.5rem;align-items:center}.reg.quiet{font-size:.8125rem;color:#6e5964}.reg input{flex:none}
+</style>{{end}}
+{{define "hog"}}<div class="pic"><svg viewBox="0 0 240 150" aria-hidden="true"><path d="M20 118C14 60 62 22 118 24s86 38 84 78c0 8-2 14-4 18z" fill="#6b4433"/><path d="M34 70l-14-12 20 0-8-18 20 8-2-20 17 12 5-19 13 15 12-17 8 18 16-14 3 19 18-9-1 19 19-4-6 18 18 2-12 14z" fill="#8a5a43"/><path d="M168 84c26-6 46 10 56 28 4 8-6 12-14 12h-60c-10-14-2-36 18-40z" fill="#f0c9a4"/><circle cx="224" cy="113" r="7" fill="#33202b"/><circle cx="194" cy="101" r="4.5" fill="#33202b"/><circle cx="164" cy="88" r="9" fill="#dba980"/><ellipse cx="66" cy="124" rx="16" ry="7" fill="#dba980"/><ellipse cx="156" cy="126" rx="16" ry="7" fill="#dba980"/><path d="M0 131h240" stroke="#7c8f4f" stroke-width="6"/></svg></div>{{end}}
