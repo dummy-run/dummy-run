@@ -104,6 +104,7 @@ change, so check the vendor before you rely on a detail.
 | Fireworks | `https://api.fireworks.ai/inference/v1` | Tools yes. `auto`, `none`, `required` and a named function | Not stated on the page | [Fireworks compatibility](https://docs.fireworks.ai/tools-sdks/openai-compatibility) and [function calling](https://docs.fireworks.ai/guides/function-calling) |
 | DeepInfra | `https://api.deepinfra.com/v1/openai` | Lists `tools` and `tool_choice`. Vision has its own page | Not stated on the page | [DeepInfra chat](https://docs.deepinfra.com/chat/overview) |
 | Groq | `https://api.groq.com/openai/v1` | Tool use yes on most models. Chat images not covered on the page | Not stated on the page | [Groq OpenAI compatibility](https://console.groq.com/docs/openai) and [tool use](https://console.groq.com/docs/tool-use) |
+| GreenPT | `https://api.greenpt.ai/v1` | Varies by model. The page for `mistral-small-3.2-24b-instruct-2506` lists function calling and vision | EU at this address. `https://api.us.greenpt.ai/v1` runs in the US | [GreenPT regions](https://docs.greenpt.ai/regions) and [Mistral Small 3.2](https://greenpt.com/models/mistral-small-3-2-24b-instruct-2506) |
 
 Scaleway's and OVHcloud's pages didn't show a base URL, so confirm both with the vendor before your
 first run.
