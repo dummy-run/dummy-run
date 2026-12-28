@@ -142,6 +142,10 @@ A run has a step budget of at most 40 and a token budget, and it makes at most t
 
 There's still no wall-clock limit on a whole run. A page that makes the browser crawl ends only when a call times out or you stop the run.
 
+### Control of the browser itself
+
+The engine drives the browser over WebDriver BiDi, on a port that only this machine can reach. Firefox can also let that connection run code in the browser itself, with your rights over files and programs. The engine starts Firefox without that access, so the connection can open pages and act on them, and no more. A test checks it.
+
 ### The provider's content filter
 
 A provider may refuse a call because of the page. Its content filter can block a page that holds hidden injection text.
