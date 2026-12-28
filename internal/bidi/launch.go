@@ -257,7 +257,6 @@ func launchFirefox(ctx context.Context, opts LaunchOptions, b *Browser) error {
 	args := []string{
 		fmt.Sprintf("--remote-debugging-port=%d", port),
 		"--profile", profile, "--no-remote",
-		"--remote-allow-system-access",
 	}
 	if opts.Headless {
 		args = append(args, "--headless")
