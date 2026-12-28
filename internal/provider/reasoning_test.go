@@ -181,18 +181,20 @@ func TestChatErrorNamesTheResponsesFlag(t *testing.T) {
 	}
 	for name, newProvider := range build {
 		for _, c := range []struct {
+			status  int
 			message string
 			hint    bool
 		}{
-			{"Function tools with reasoning_effort are not supported for model-x in /v1/chat/completions. To use function tools, use /v1/responses or set reasoning_effort to 'none'.", true},
-			{"Unsupported value: 'temperature' does not support 0.2 with this model.", false},
+			{http.StatusBadRequest, "Function tools with reasoning_effort are not supported for model-x in /v1/chat/completions. To use function tools, use /v1/responses or set reasoning_effort to 'none'.", true},
+			{http.StatusBadRequest, "Unsupported value: 'temperature' does not support 0.2 with this model.", false},
+			{http.StatusTooManyRequests, "Rate limit reached. The quota is shared with /v1/responses.", false},
 		} {
 			srv := newReplay(t)
-			srv.status = http.StatusBadRequest
+			srv.status = c.status
 			srv.body = []byte(`{"error":{"message":"` + c.message + `","type":"invalid_request_error","code":null}}`)
 			_, err := newProvider(srv.URL+"/v1").Chat(context.Background(), contractRequest())
 			if err == nil {
-				t.Fatalf("%s: a 400 gave no error", name)
+				t.Fatalf("%s: a %d gave no error", name, c.status)
 			}
 			if got := strings.Contains(err.Error(), "--openai-api responses"); got != c.hint {
 				t.Errorf("%s: names the flag = %v, want %v: %v", name, got, c.hint, err)
