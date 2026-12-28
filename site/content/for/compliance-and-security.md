@@ -15,6 +15,8 @@ next:
 
 ## What goes where {#answers}
 
+These answers are for runs you do yourself. [When we run it for you](#hosted), a few of them change.
+
 | Question | Answer |
 |---|---|
 | Where do run records and screenshots live? | Wherever you keep your runs, such as a local folder or your own object storage. |
@@ -24,6 +26,10 @@ next:
 | Can I keep the model in one region? | Yes. You choose the provider and region for each run, and the run record notes the region the model used. Keep your OpenTelemetry backend in the same region too. |
 
 The provider sees what the persona sees, and your backend gets the telemetry. If you pass `--grafana-url`, Grafana also gets an annotation for each run. That's all that leaves. Run against previews that hold test data rather than real customers. [Ethics and limits](../../../docs/ETHICS.md) has more on how long providers keep prompts.
+
+## When we run it for you {#hosted}
+
+For a scan, a full report, Watch or an [audit](../audit/_index.md), we choose the AI provider and its region, and we hold the report. The page text and screenshots go to that provider. An audit's order form names the provider and the region before any work starts, so ask us there if you need a particular one.
 
 ## Permission findings
 
@@ -45,6 +51,6 @@ The run record and its screenshots stay wherever you run Dummy Run. The exporter
 
 {{< graphic name="residency" >}}
 
-You choose the provider and the region for every run, so a UK team can keep the model on `uksouth` or `europe-west2`. Each run record stores the model's region as `provider.region`, and each exported trace carries it as `cloud.region`, so you can show where every run's model ran. Where the run record lives is up to you, and so is the telemetry backend. Market profiles that refuse to start a run outside the regions you allow are coming soon.
+When you run it yourself, you choose the provider and the region for every run, so a UK team can keep the model on `uksouth` or `europe-west2`. Each run record stores the model's region as `provider.region`, and each exported trace carries it as `cloud.region`, so you can show where every run's model ran. Where the run record lives is up to you, and so is the telemetry backend. Market profiles that refuse to start a run outside the regions you allow are coming soon.
 
 The personas are fictional. The [contributing](../../../CONTRIBUTING.md) rules bar real names, contact details and data from a live environment. If you find a security problem in Dummy Run itself, [Security](../../../SECURITY.md) explains how to tell us privately.

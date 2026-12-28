@@ -23,7 +23,7 @@ A cast is a set of personas, and you can reuse the same one across clients. Run 
 
 {{< graphic name="residency" >}}
 
-The persona's model sees your client's pages, so where that model runs matters. You pick the provider and the region for each run, so a UK client's runs can stay on a London deployment and an EU client's on one inside the EU. Every run record notes the region the model ran in, which gives you something concrete to show the client. Market profiles that refuse to start a run outside an agreed region are coming soon. [Compliance and security](compliance-and-security.md) covers what else leaves your network.
+The persona's model sees your client's pages, so where that model runs matters. When you run it yourself, you pick the provider and the region for each run, so a UK client's runs can stay on a London deployment and an EU client's on one inside the EU. Every run record notes the region the model ran in, which gives you something concrete to show the client. Market profiles that refuse to start a run outside an agreed region are coming soon. [Compliance and security](compliance-and-security.md) covers what else leaves your network.
 
 ## A report for the client
 
