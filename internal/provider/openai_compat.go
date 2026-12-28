@@ -115,7 +115,7 @@ func (o *OpenAICompatible) Chat(ctx context.Context, req Request) (Response, err
 			return Response{}, filtered("openai-compatible", apiErr.Message, err)
 		}
 		if errors.As(err, &apiErr) && apiErr.Message != "" {
-			return Response{}, fmt.Errorf("provider: openai-compatible: %d %s: %s (%w)", apiErr.StatusCode, apiErr.Code, apiErr.Message, err)
+			return Response{}, fmt.Errorf("provider: openai-compatible: %d %s: %s%s (%w)", apiErr.StatusCode, apiErr.Code, apiErr.Message, responsesHint(apiErr.Message), err)
 		}
 		return Response{}, fmt.Errorf("provider: openai-compatible: %w", err)
 	}

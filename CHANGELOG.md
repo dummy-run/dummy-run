@@ -6,6 +6,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- When a model answers that its tools need the Responses API, the error for `azure` and `openai-compatible` now ends with the flag to set, `--openai-api responses`, and its `DUMMYRUN_OPENAI_API` form for the MCP server. Before, it only repeated the vendor's "use /v1/responses" (code: `internal/provider/responses.go`).
 - Report finding cards show who it affects, where it is (the element and the page), the quoted words, how to fix it and the WCAG criterion by name. Steps name the control ("Click the \"Read more\" link") instead of `@17`, leave out sign-in for a signed-out visitor and leave out requests the test blocked. Who hit it uses the persona's name, such as Alex. Unverified and downgraded notes are not shown as things that worked (code: `internal/report/`).
 - `internal/report` has a test for how a report's scope words each persona's device and dimensions and counts each run outcome, so a setting at its default, such as text at 100 percent, stays unnamed.
 - `internal/tech` has tests for technologies with only two kinds of signal, webappanalyzer's tags at the start of a pattern, meta values given as lists and empty text checks. Of the mutants gremlins makes in it, the tests now catch 34 of the 36 they run, up from 25 of 35. The two left change nothing the package returns: one turns `<` into `<=` in a sort by names that are always different, and the other turns `>` into `>=` in a length check that then cuts a 120-character string to the same 120 characters.

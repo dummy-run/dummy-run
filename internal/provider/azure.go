@@ -86,7 +86,7 @@ func (a *Azure) Chat(ctx context.Context, req Request) (Response, error) {
 			return Response{}, filtered("azure", apiErr.Message, err)
 		}
 		if errors.As(err, &apiErr) && apiErr.Message != "" {
-			return Response{}, fmt.Errorf("provider: azure: %d %s: %s (%w)", apiErr.StatusCode, apiErr.Code, apiErr.Message, err)
+			return Response{}, fmt.Errorf("provider: azure: %d %s: %s%s (%w)", apiErr.StatusCode, apiErr.Code, apiErr.Message, responsesHint(apiErr.Message), err)
 		}
 		return Response{}, fmt.Errorf("provider: azure: %w", err)
 	}

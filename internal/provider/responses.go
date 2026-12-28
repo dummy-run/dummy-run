@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/openai/openai-go/v3"
 	"github.com/openai/openai-go/v3/responses"
@@ -178,6 +179,16 @@ func reasoningItems(state []byte) []responses.ResponseInputItemUnionParam {
 		}
 	}
 	return items
+}
+
+// responsesHint names the flag to set when a chat completions error says the
+// model needs the Responses API, because the vendor's message can only name its
+// own endpoint. It returns "" for any other error.
+func responsesHint(message string) string {
+	if !strings.Contains(message, "/v1/responses") {
+		return ""
+	}
+	return " Set --openai-api responses (DUMMYRUN_OPENAI_API=responses for the MCP server)."
 }
 
 // callResponses makes one Responses API call and wraps any error under name.
