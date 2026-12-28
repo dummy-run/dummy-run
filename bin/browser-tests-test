@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# Tests bin/browser-tests on a small module of its own, with real Go and no browser.
+set -euo pipefail
+
+script="$(cd "$(dirname "$0")" && pwd)/browser-tests"
+tmp="$(mktemp -d)" # left for the system to clear
+export DUMMYRUN_BROWSERS=none
+export RAN="$tmp/ran" # each a11y test adds its name here when it runs
+checks=0
+fail() { echo "FAIL: $1" >&2; sed 's/^/  | /' "$tmp/out" >&2; exit 1; }
+ok() { checks=$((checks + 1)); echo "ok: $1"; }
+run() { code=0; "$repo/bin/browser-tests" "$@" >"$tmp/out" 2>&1 || code=$?; }
+says() { grep -qxF -- "$1" "$tmp/out" || fail "output lacks: $1"; }
+lacks() { if grep -qF -- "$1" "$tmp/out"; then fail "output has: $1"; fi; }
+
+repo="$tmp/repo"
+mkdir -p "$repo"/{bin,cmd/tool,internal/{a11y,runner,page,plain,benchmark}}
+cp "$script" "$repo/bin/"
+printf 'module example.test/fixture\n\ngo 1.21\n' >"$repo/go.mod"
+fixture() { # package, then the body of the file
+  printf 'package %s\n\nimport (\n\t"os"\n\t"testing"\n)\n\nvar browsers = os.Getenv("DUMMYRUN_BROWSERS")\n\n%s\n' \
+    "$(basename "$1")" "$2" >"$repo/$1/x_test.go"
+}
+fixture internal/a11y 'func ran(t *testing.T) {
+	f, err := os.OpenFile(os.Getenv("RAN"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if _, err := f.WriteString(t.Name() + "\n"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestA(t *testing.T) { ran(t) }
+func TestB(t *testing.T) { ran(t) }
+func TestC(t *testing.T) { ran(t) }
+func TestD(t *testing.T) { ran(t) }'
+fixture internal/runner 'func TestRunner(t *testing.T) {}'
+fixture internal/page 'func TestPlain(t *testing.T) { t.Skip("no lychee here") }
+func TestNested(t *testing.T) {
+	t.Run("outer", func(t *testing.T) {
+		t.Run("first", func(t *testing.T) { t.Skip("needs veraPDF") })
+		t.Run("second", func(t *testing.T) { t.Skip("needs vnu") })
+	})
+}'
+fixture internal/benchmark 'func TestBenchmark(t *testing.T) { t.Fatal("the benchmark ran") }'
+printf 'package plain\n\nimport "testing"\n\nfunc TestNoBrowser(t *testing.T) { t.Fatal("a package without browser tests ran") }\n' >"$repo/internal/plain/x_test.go"
+
+run rest
+[ "$code" = 0 ] || fail "rest exits $code"
+says "  TestPlain: x_test.go:10: no lychee here"
+says "  TestNested/outer/first: x_test.go:13: needs veraPDF"
+says "  TestNested/outer/second: x_test.go:14: needs vnu"
+for p in a11y runner benchmark plain; do lacks "fixture/internal/$p"; done
+ok "each skipped test is listed with its own reason, nested ones too"
+
+run all
+[ "$code" = 0 ] || fail "all exits $code"
+for p in a11y runner page; do grep -q "^ok .*fixture/internal/$p" "$tmp/out" || fail "all leaves out $p"; done
+says "Passed: 6. Skipped:"
+ok "all runs every package that reads DUMMYRUN_BROWSERS, and no other"
+
+: >"$RAN"
+for n in 1 2 3; do
+  before=$(wc -l <"$RAN")
+  run "a11y-$n"
+  [ "$code" = 0 ] || fail "a11y-$n exits $code"
+  [ "$(wc -l <"$RAN")" -gt "$before" ] || fail "a11y-$n ran no test"
+done
+[ "$(sort "$RAN" | paste -sd ' ' -)" = "TestA TestB TestC TestD" ] || fail "the three parts ran: $(paste -sd ' ' - <"$RAN")"
+ok "the three parts of a11y run each of its tests once"
+
+fixture internal/runner 'func TestRunner(t *testing.T) { t.Fatal("broken on purpose") }'
+run runner
+[ "$code" != 0 ] || fail "a failing test passed"
+grep -q 'broken on purpose' "$tmp/out" || fail "the failure isn't shown"
+ok "a failing test fails the run and shows why"
+
+run nonsense
+[ "$code" = 2 ] || fail "an unknown part exits $code"
+run
+[ "$code" != 0 ] || fail "it ran without a part"
+code=0
+env -u DUMMYRUN_BROWSERS "$repo/bin/browser-tests" rest >"$tmp/out" 2>&1 || code=$?
+[ "$code" != 0 ] || fail "it ran without DUMMYRUN_BROWSERS"
+lacks "Passed:"
+ok "an unknown part, no part and no browser are refused"
+
+# A link to nothing can't be read by any user, root included, and grep reports it as it does a file without permission.
+ln -s nowhere "$repo/internal/page/gone_test.go"
+if grep -rl --include='*_test.go' DUMMYRUN_BROWSERS "$repo/internal" >/dev/null 2>&1; then
+  unlink "$repo/internal/page/gone_test.go"
+  : >"$repo/internal/page/gone_test.go"
+  chmod 000 "$repo/internal/page/gone_test.go"
+fi
+if [ "$(id -u)" = 0 ] && [ ! -L "$repo/internal/page/gone_test.go" ]; then
+  echo "skipped: root can read every file, so the unreadable one can't be tested"
+else
+  run rest
+  [ "$code" != 0 ] || fail "a test file that can't be read did not stop the run"
+  lacks "Passed:"
+  ok "a test file that can't be read stops the run before any test starts"
+fi
+echo "$checks checks passed"

@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Runs every Go test in the packages that open a browser, or one part of them:
+#
+#   DUMMYRUN_BROWSERS=chrome bin/browser-tests all
+#   DUMMYRUN_BROWSERS=firefox bin/browser-tests a11y-2
+#
+# The parts are a11y-1, a11y-2 and a11y-3 (the sweep's tests, dealt out in turn), runner, and rest. A package joins by
+# itself: it is any one whose tests read DUMMYRUN_BROWSERS. Tests that skip are listed at the end, so a missing tool
+# shows. The benchmark has its own command, and is left out.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+: "${DUMMYRUN_BROWSERS:?set it to chrome, firefox or chrome,firefox}"
+part=${1:?name a part: a11y-1, a11y-2, a11y-3, runner, rest or all}
+
+run=.
+case $part in
+  a11y-[123])
+    packages=(./internal/a11y)
+    names=$(go test -list '^Test' ./internal/a11y | grep '^Test' | awk -v n="${part#a11y-}" 'NR % 3 == n - 1' | paste -sd '|' -)
+    [ -n "$names" ] || { echo "no tests in $part" >&2; exit 1; }
+    run="^($names)\$"
+    ;;
+  runner) packages=(./internal/runner) ;;
+  rest | all)
+    packages=()
+    # Found first, so that a file that can't be read stops the run instead of dropping its package.
+    found=$(grep -rl --include='*_test.go' 'DUMMYRUN_BROWSERS' internal cmd)
+    while read -r dir; do
+      case $dir in
+        internal/benchmark) continue ;;
+        internal/a11y | internal/runner) [ "$part" = all ] || continue ;;
+      esac
+      packages+=("./$dir")
+    done <<<"$(xargs -n1 dirname <<<"$found" | sort -u)"
+    ;;
+  *) echo "unknown part: $part" >&2; exit 2 ;;
+esac
+
+log=$(mktemp)
+trap 'unlink "$log"' EXIT
+status=0
+# One package at a time: browsers starting together slow each other down enough to fail a test on time.
+go test -p 1 -count=1 -v -timeout 20m -run "$run" "${packages[@]}" >"$log" 2>&1 || status=$?
+grep -E '^(ok|FAIL|panic:)|^ *--- FAIL' "$log" || true
+if [ "$status" -ne 0 ]; then cat "$log"; fi
+echo "Passed: $(grep -c '^--- PASS' "$log" || true). Skipped:"
+# A test prints its reason before the line that says it was skipped, and a parent's line can come in between.
+awk '
+  /^=== (RUN|CONT|NAME)/ { test = $3 }
+  /^ +[A-Za-z0-9_]+\.go:[0-9]+: / { sub(/^ +/, ""); reason[test] = $0 }
+  /^ *--- SKIP: / { print "  " $3 ": " ($3 in reason ? reason[$3] : "no reason given"); n++ }
+  END { if (!n) print "  none" }
+' "$log"
+exit "$status"

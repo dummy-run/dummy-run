@@ -58,8 +58,13 @@ and each needs the browser set up as the Install section of [docs/ENGINE.md](doc
 through `DUMMYRUN_FIREFOX`, and Chrome through `DUMMYRUN_CHROMEDRIVER` and `DUMMYRUN_CHROME`.
 
 ```sh
-DUMMYRUN_BROWSERS=chrome,firefox go test ./internal/bidi/ ./internal/page/ ./internal/runner/ ./internal/a11y/ ./internal/mcpserver/
+DUMMYRUN_BROWSERS=chrome bin/browser-tests all
 ```
+
+That runs every package whose tests open a browser, except the benchmark. That has its own
+command, under "Check the sweep against known problems" in the [engine guide](docs/ENGINE.md). For one part, use `a11y-1`, `a11y-2`, `a11y-3`, `runner` or
+`rest` in place of `all`. It ends with the tests that were skipped, most often because a tool such as lychee isn't
+installed. If you change the script, run `bin/browser-tests-test`.
 
 | Package | What its tests cover |
 |---|---|
@@ -77,7 +82,7 @@ browser and never closed it, and the conformance suite fails when a browser's pr
 its test. After the browser tests, run `dummyrun doctor` to check that nothing was left behind. CI does the
 same and fails when it finds anything.
 
-CI runs all of these on ubuntu-latest with pinned browsers, with the race detector on. It also runs three
+CI runs all of these on ubuntu-latest with pinned browsers, each part on its own machine. The conformance, tool and end-to-end tests run a second time with the race detector on. It also runs three
 fuzz targets for 30 seconds each:
 
 ```sh
