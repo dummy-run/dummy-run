@@ -22,3 +22,6 @@ __pycache__/
 .venv/
 .DS_Store
 /dist/
+# What `go build ./cmd/dummyrun` leaves in the root
+/dummyrun
+/dummyrun.exe

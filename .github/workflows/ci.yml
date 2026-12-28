@@ -41,6 +41,22 @@ jobs:
             exit 1
           fi
           echo "No credential patterns found."
+      - name: Fail on compiled programs
+        run: |
+          set -euo pipefail
+          # The first bytes of ELF, Mach-O (thin and universal) and Windows programs.
+          found=0
+          while IFS= read -r -d '' file; do
+            [ -f "$file" ] || continue
+            case "$(head -c 4 "$file" | od -An -tx1 | tr -d ' \n')" in
+              7f454c46 | cffaedfe | cefaedfe | cafebabe | cafebabf | 4d5a*)
+                echo "::error file=$file::This is a compiled program. Build it instead of committing it."
+                found=1
+                ;;
+            esac
+          done < <(git ls-files -z)
+          [ "$found" -eq 0 ] || exit 1
+          echo "No compiled programs found."
 
   docs:
     name: Docs are well formed

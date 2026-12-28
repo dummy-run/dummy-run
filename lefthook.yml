@@ -45,4 +45,4 @@ pre-push:
       glob: "{cmd/**,internal/**,docs/**,site/content/**,integrations/**/README.md,README.md,CONTRIBUTING.md}"
       run: go run ./internal/tools/doctest
     - name: licence-metadata
-      run: uvx --quiet reuse@6.2.0 lint --quiet
+      run: uvx --quiet --from 'reuse[charset-normalizer]==6.2.0' reuse lint --quiet

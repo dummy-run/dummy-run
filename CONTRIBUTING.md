@@ -31,6 +31,7 @@ A hook skips a tool you haven't installed and tells you so. CI still runs every 
 | Check | What it catches |
 |---|---|
 | gitleaks | Secrets in staged changes and in history |
+| Compiled programs | A built program, such as `dummyrun`, committed by mistake |
 | `bin/check-prose` and the em-dash check | Breaks of the writing rules in docs/STYLE.md. Long sentences only warn |
 | typos | Spelling mistakes |
 | actionlint and zizmor | Broken or unsafe GitHub Actions workflows |

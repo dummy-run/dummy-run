@@ -209,7 +209,8 @@ const findSubmitJS = `(selector, label) => {
   }
   if (el.disabled) return { error: "the control is disabled" };
   el.scrollIntoView({ block: "center", inline: "nearest" });
-  const r = el.getBoundingClientRect();
+  // A link that wraps has a box for each line, and the middle of the box around them all can fall between the lines.
+  const r = [...el.getClientRects()].find((b) => b.width > 0 && b.height > 0) || el.getBoundingClientRect();
   if (r.width === 0 || r.height === 0) return { error: "the control is not visible" };
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 }`

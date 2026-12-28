@@ -77,8 +77,8 @@ the catch-all route. A second test checks the CORS preflight lists
 | What | Version |
 |---|---|
 | `grafana/otel-lgtm` | 0.35.0 (2026-10-02), by digest in `compose.yaml` |
-| `golang` build image | 1.27.1-alpine (2026-09-21), by digest in `inkwell/Dockerfile` |
-| OpenTelemetry Go SDK | 1.47.0 (2026-10-02) |
-| `otelhttp` and `baggagecopy` | 0.72.0 and 0.17.0 (2026-10-02) |
+| `golang` build image | 1.27.5-alpine (2026-12-17), by digest in `inkwell/Dockerfile` |
+| OpenTelemetry Go SDK | 1.48.0 |
+| `otelhttp` and `baggagecopy` | 0.73.0 and 0.17.1 |
 
 The runtime image is `scratch`, so there is nothing else to pin.

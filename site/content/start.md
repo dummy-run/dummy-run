@@ -34,7 +34,7 @@ tar -xzf "dummyrun_${VERSION}_darwin_arm64.tar.gz"
 ```
 
 Every release is signed. [The install guide](../../docs/INSTALL.md) shows how to check a download, and has the other
-archives and the container image. If you already have Go 1.27.1 or later, this works as well:
+archives and the container image. If you already have Go 1.27.5 or later, this works as well:
 
 ```sh
 go install github.com/dummy-run/dummy-run/cmd/dummyrun@latest
