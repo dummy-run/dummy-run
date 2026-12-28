@@ -25,6 +25,8 @@ dummyrun run --cast examples/highstreet/cast --persona keyboard-only-user --scen
   --target examples/targets/highstreet-shop.json --out runs
 ```
 
+On Azure OpenAI, add `--provider azure --model <deployment> --region <region>`.
+
 The visitors in `cast/` are the ones from the [library](../../casts/library/README.md), except that they may press
 the final button, because nothing here is real.
 

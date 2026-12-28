@@ -243,8 +243,8 @@ h1, h2, h3, h4, .u-display, .u-display-sm, .u-title, .u-title-sm, .u-subtitle { 
 .proof .frame h2 { max-width: 24ch; font-size: min(var(--type-title), 14vw); }
 @media (max-width: 40em) { .proof .frame { --corner: 28px; padding-block: 1.75rem; } }
 /* "Can you spot what's wrong?". The radio buttons choose the site and the details element shows the answer, both
-   without JavaScript. A browser with no :has() shows every example, one under another. */
-.spot-tabs { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1.25rem 0 0; padding: 0; border: 0; min-width: 0; }
+   without JavaScript. A browser with no :has() shows every example, one under another, and leaves out the picker. */
+.spot-tabs { display: none; flex-wrap: wrap; gap: 0.6rem; margin: 1.25rem 0 0; padding: 0; border: 0; min-width: 0; }
 .spot-tabs legend { padding: 0; margin: 0 0 0.6rem; color: var(--ink-muted); }
 .spot-tab { position: relative; display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.3rem 1.1rem; border: 1.5px solid var(--ink-muted); border-radius: 999px; font-family: var(--font-heading); font-weight: 500; }
 .spot-tab input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
@@ -254,6 +254,7 @@ h1, h2, h3, h4, .u-display, .u-display-sm, .u-title, .u-title-sm, .u-subtitle { 
 .spot-case { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem 2.25rem; margin: 1.5rem 0 0; }
 @media (min-width: 56em) { .spot-case { grid-template-columns: minmax(0, 8fr) minmax(0, 5fr); align-items: start; } }
 @supports selector(:has(*)) {
+  .spot-tabs { display: flex; }
   .spots .spot-case { display: none; }
   .spots:has([value="shop"]:checked) #case-shop, .spots:has([value="clinic"]:checked) #case-clinic, .spots:has([value="rescue"]:checked) #case-rescue, .spots:has([value="team"]:checked) #case-team { display: grid; }
 }
