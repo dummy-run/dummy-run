@@ -229,7 +229,7 @@ changes when you update it.
 
 ## Go install
 
-You'll need Go 1.27.1 or later.
+You'll need Go 1.27.5 or later.
 
 ```sh
 go install github.com/dummy-run/dummy-run/cmd/dummyrun@latest

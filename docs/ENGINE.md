@@ -6,7 +6,7 @@ record. It drives Chrome or Firefox over WebDriver BiDi, so the same run works i
 ## Install
 
 Download a release binary or use the container image, which has both browsers in it. [INSTALL.md](INSTALL.md)
-covers both and walks through a first run in five minutes. To build from source, you'll need Go 1.27.1 or later.
+covers both and walks through a first run in five minutes. To build from source, you'll need Go 1.27.5 or later.
 
 ```sh
 go install github.com/dummy-run/dummy-run/cmd/dummyrun@latest
