@@ -133,19 +133,12 @@ func TestTryReport(t *testing.T) {
 	}
 }
 
-func TestPlainTextStripsEscapes(t *testing.T) {
-	got := plainText("ok\x1b]0;owned\x07 and \x1b[2Jmore\r\nnext")
-	if strings.ContainsAny(got, "\x1b\x07\r\n") {
-		t.Errorf("control characters survived: %q", got)
-	}
-	if !strings.Contains(got, "ok") || !strings.Contains(got, "more") {
-		t.Errorf("text was lost: %q", got)
-	}
+func TestTryReportStripsEscapes(t *testing.T) {
 	var b bytes.Buffer
 	rec := &record.Record{ID: "r", Outcome: record.OutcomeCompleted,
-		Findings: []record.Finding{{Severity: "minor", Title: "bad \x1b[31mred"}}}
+		Findings: []record.Finding{{Severity: "minor", Title: "bad \x1b[31mred\u009b2J"}}}
 	tryReport(&b, rec, "/o/r.json", "/o")
-	if strings.Contains(b.String(), "\x1b") {
+	if strings.ContainsAny(b.String(), "\x1b\u009b") {
 		t.Errorf("tryReport printed an escape: %q", b.String())
 	}
 }

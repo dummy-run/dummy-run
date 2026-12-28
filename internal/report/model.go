@@ -263,6 +263,8 @@ type Screenshot struct {
 	Path string `json:"path"`
 	Alt  string `json:"alt"`
 	File string `json:"-"`
+	// dir is the run folder and name the file's path in it, for reading the file without leaving the folder.
+	dir, name string
 }
 
 // Instance is one run's sighting of the problem.

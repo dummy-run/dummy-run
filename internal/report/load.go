@@ -7,7 +7,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 
 	"github.com/dummy-run/dummy-run/internal/a11y"
@@ -38,7 +37,7 @@ func LoadRuns(paths ...string) ([]*Run, error) {
 	var out []*Run
 	seen := map[string]bool{}
 	for _, p := range paths {
-		names, err := expand(p)
+		names, err := record.Files(p)
 		if err != nil {
 			return nil, err
 		}
@@ -55,31 +54,6 @@ func LoadRuns(paths ...string) ([]*Run, error) {
 		}
 	}
 	return out, nil
-}
-
-func expand(p string) ([]string, error) {
-	info, err := os.Stat(p)
-	if err != nil {
-		return nil, err
-	}
-	if !info.IsDir() {
-		return []string{p}, nil
-	}
-	entries, err := os.ReadDir(p)
-	if err != nil {
-		return nil, err
-	}
-	var names []string
-	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
-			names = append(names, filepath.Join(p, e.Name()))
-		}
-	}
-	sort.Strings(names)
-	if len(names) == 0 {
-		return nil, fmt.Errorf("%s: no .json run records", p)
-	}
-	return names, nil
 }
 
 func readFile(path string) ([]byte, error) {

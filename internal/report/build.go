@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -18,6 +17,7 @@ import (
 	"github.com/dummy-run/dummy-run/internal/fixes"
 	"github.com/dummy-run/dummy-run/internal/identity"
 	"github.com/dummy-run/dummy-run/internal/record"
+	"github.com/dummy-run/dummy-run/internal/safefile"
 )
 
 // Options choose what a report holds.
@@ -624,14 +624,11 @@ func screenshotsFor(h hit) []Screenshot {
 			}
 			s := Screenshot{Run: r.ID, Step: n, Path: st.Screenshot,
 				Alt: fmt.Sprintf("Screenshot from run %s, step %d: %s", r.ID, n, describeStep(st))}
-			if !filepath.IsLocal(st.Screenshot) {
-				// A path that is absolute or climbs out of the run folder is never read.
-				out = append(out, s)
-				continue
-			}
-			for _, cand := range []string{filepath.Join(h.run.Dir, st.Screenshot), filepath.Join(h.run.Dir, r.ID, st.Screenshot)} {
-				if fi, err := os.Stat(cand); err == nil && !fi.IsDir() {
-					s.File = cand
+			// Only a regular file inside the run folder is found. A path that is absolute or climbs out of the folder,
+			// and one that is a link, are never read.
+			for _, name := range []string{st.Screenshot, filepath.Join(r.ID, st.Screenshot)} {
+				if filepath.IsLocal(st.Screenshot) && safefile.Check(h.run.Dir, name) == nil {
+					s.File, s.dir, s.name = filepath.Join(h.run.Dir, name), h.run.Dir, name
 					break
 				}
 			}

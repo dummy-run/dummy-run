@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/dummy-run/dummy-run/internal/bidi"
+	"github.com/dummy-run/dummy-run/internal/egress"
 )
 
 // browsersUnderTest reads DUMMYRUN_BROWSERS, such as "chrome,firefox". Without
@@ -98,7 +99,7 @@ func launch(t *testing.T, browser string) *bidi.Browser {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	b, err := bidi.Launch(ctx, bidi.LaunchOptions{Browser: browser, Headless: true})
+	b, err := bidi.Launch(ctx, bidi.LaunchOptions{Browser: browser, Headless: true, Egress: egress.Anything(), DevTools: true})
 	if err != nil {
 		t.Fatalf("launch %s: %v", browser, err)
 	}
@@ -122,7 +123,7 @@ func TestLaunchAndCloseLeaveNothingBehind(t *testing.T) {
 		t.Run(browser, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 			defer cancel()
-			b, err := bidi.Launch(ctx, bidi.LaunchOptions{Browser: browser, Headless: true})
+			b, err := bidi.Launch(ctx, bidi.LaunchOptions{Browser: browser, Headless: true, Egress: egress.Anything()})
 			if err != nil {
 				t.Fatalf("launch %s: %v", browser, err)
 			}

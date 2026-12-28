@@ -10,9 +10,11 @@ import (
 	"syscall"
 
 	"github.com/dummy-run/dummy-run/internal/access"
+	"github.com/dummy-run/dummy-run/internal/egress"
 	"github.com/dummy-run/dummy-run/internal/page"
 	"github.com/dummy-run/dummy-run/internal/policy"
 	"github.com/dummy-run/dummy-run/internal/signin"
+	"github.com/dummy-run/dummy-run/internal/termtext"
 )
 
 const sessionUsage = `Usage:
@@ -38,7 +40,7 @@ Flags:
   --headful         show the browser window`
 
 func sessionCmd(args []string) int {
-	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" {
+	if len(args) < 1 || args[0] == "-h" || args[0] == "--help" {
 		fmt.Fprintln(os.Stderr, sessionUsage)
 		if len(args) == 0 {
 			return 2
@@ -82,7 +84,7 @@ func sessionSave(args []string) int {
 		return fail(err)
 	}
 	if target.Auth, err = preview.auth(target.Auth); err != nil {
-		fmt.Fprintln(os.Stderr, "dummyrun session save:", err)
+		termtext.Fprintln(os.Stderr, "dummyrun session save:", err)
 		return 2
 	}
 	if err := target.Validate(); err != nil {
@@ -100,7 +102,8 @@ func sessionSave(args []string) int {
 		return fail(err)
 	}
 	p, err := page.Open(ctx, page.Options{Browser: *browser, Headless: !*headful, Width: 1280, Height: 900,
-		RequestHook: signin.Hook(target, gate), Access: pa, BlockSocketEvents: target.Block.SocketEventList()})
+		RequestHook: signin.Hook(target, gate), Access: pa, Egress: egress.ForTarget(target, gate.Forward),
+		BlockSocketEvents: target.Block.SocketEventList()})
 	if err != nil {
 		return fail(fmt.Errorf("open browser: %w", err))
 	}

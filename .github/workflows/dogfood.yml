@@ -19,8 +19,6 @@ permissions:
   contents: read
 
 env:
-  # The same pinned Chrome for Testing as the Engine and Site workflows. Keep the three in step.
-  CHROME_FOR_TESTING: 155.0.8059.12
   # Azure OpenAI deployment. Key auth is off, so the run signs in with Entra. The endpoint is the
   # variable DUMMYRUN_AZURE_ENDPOINT of the production environment, not a value in this file.
   DUMMYRUN_MODEL: gpt-5-4-mini-global
@@ -62,19 +60,17 @@ jobs:
           (cd integrations/grafana/exporter && go build -o "$RUNNER_TEMP/bin/dummyrun-otel" ./cmd/dummyrun-otel)
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: Install Chrome for Testing and chromedriver
-        env:
-          VERSION: ${{ env.CHROME_FOR_TESTING }}
+        # The engine's own installer checks both downloads against the hashes in internal/browsers/versions.json
+        # before it unpacks them.
         run: |
           set -euo pipefail
-          base="https://storage.googleapis.com/chrome-for-testing-public/${VERSION}/linux64"
-          curl -fsSLo chrome.zip "${base}/chrome-linux64.zip"
-          curl -fsSLo chromedriver.zip "${base}/chromedriver-linux64.zip"
-          unzip -q chrome.zip -d "$HOME/cft"
-          unzip -q chromedriver.zip -d "$HOME/cft"
-          echo "DUMMYRUN_CHROME=$HOME/cft/chrome-linux64/chrome" >> "$GITHUB_ENV"
-          echo "DUMMYRUN_CHROMEDRIVER=$HOME/cft/chromedriver-linux64/chromedriver" >> "$GITHUB_ENV"
-          "$HOME/cft/chrome-linux64/chrome" --version
-          "$HOME/cft/chromedriver-linux64/chromedriver" --version
+          export DUMMYRUN_BROWSER_CACHE="$HOME/browsers"
+          dummyrun browsers install chrome
+          dir="$DUMMYRUN_BROWSER_CACHE/$(jq -er .chrome_for_testing internal/browsers/versions.json)"
+          "$dir/chrome-linux64/chrome" --version
+          "$dir/chromedriver-linux64/chromedriver" --version
+          echo "DUMMYRUN_CHROME=$dir/chrome-linux64/chrome" >> "$GITHUB_ENV"
+          echo "DUMMYRUN_CHROMEDRIVER=$dir/chromedriver-linux64/chromedriver" >> "$GITHUB_ENV"
       - name: Sign in to Azure with the workflow's OIDC token
         uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         with:
@@ -86,6 +82,10 @@ jobs:
         env:
           BATCH: dogfood-${{ github.run_id }}
           DUMMYRUN_AZURE_ENDPOINT: ${{ vars.DUMMYRUN_AZURE_ENDPOINT }}
+          # Use the sign-in from the step above and nothing else. By default the Azure library asks the machine's
+          # metadata service first. Some of GitHub's runners are in AWS, whose metadata service answers 401, and the
+          # library stops there without trying the sign-in.
+          AZURE_TOKEN_CREDENTIALS: AzureCLICredential
         run: |
           set -uo pipefail
           if [ -z "$DUMMYRUN_AZURE_ENDPOINT" ]; then

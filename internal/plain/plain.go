@@ -16,6 +16,8 @@ import (
 	"path/filepath"
 	"sort"
 	"sync"
+
+	"github.com/dummy-run/dummy-run/internal/childenv"
 )
 
 // ValeVersion is the Vale release the container image ships and the docs name. Other 3.x releases read the same
@@ -125,6 +127,7 @@ func Check(ctx context.Context, vale, html string) ([]Alert, error) {
 	}
 	var out, stderr bytes.Buffer
 	cmd := exec.CommandContext(ctx, vale, "--config", cfg, "--output", "JSON", "--no-exit", f.Name()) //nolint:gosec // vale is the program the user chose // nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command -- the path comes from DUMMYRUN_VALE or PATH, never from a page
+	cmd.Env = childenv.Clean()
 	cmd.Stdout, cmd.Stderr = &out, &stderr
 	if err := cmd.Run(); err != nil {
 		return nil, fmt.Errorf("plain language: vale: %w: %s", err, firstLine(stderr.String()))

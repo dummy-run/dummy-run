@@ -10,6 +10,7 @@ import (
 
 	"github.com/dummy-run/dummy-run/internal/access"
 	"github.com/dummy-run/dummy-run/internal/access/accesstest"
+	"github.com/dummy-run/dummy-run/internal/egress"
 	"github.com/dummy-run/dummy-run/internal/page"
 )
 
@@ -35,7 +36,7 @@ func open(t *testing.T, browser string, acc *access.Resolved) *page.Page {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	p, err := page.Open(ctx, page.Options{Browser: browser, Headless: true, Width: 1000, Height: 700,
+	p, err := page.Open(ctx, page.Options{Browser: browser, Egress: egress.Anything(), Headless: true, Width: 1000, Height: 700,
 		RequestHook: readOnly, Access: acc})
 	if err != nil {
 		t.Fatalf("open %s: %v", browser, err)

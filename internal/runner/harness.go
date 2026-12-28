@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/dummy-run/dummy-run/internal/record"
+	"github.com/dummy-run/dummy-run/internal/termtext"
 )
 
 // blockedSymptoms are the symptoms a request the test itself refused can produce on its own: the site did not
@@ -100,7 +101,7 @@ func (r *run) dropHarnessOnly(f *Finish) {
 		kept = append(kept, ff)
 	}
 	if n := len(f.Findings) - len(kept); n > 0 {
-		fmt.Fprintf(r.log, "finish: %d finding(s) dropped, they show the test's limits and not the site\n", n)
+		termtext.Fprintf(r.log, "finish: %d finding(s) dropped, they show the test's limits and not the site\n", n)
 	}
 	f.Findings = kept
 }

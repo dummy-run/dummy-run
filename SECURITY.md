@@ -47,6 +47,18 @@ A target file can name test accounts, so the engine signs in before a persona st
 - A page can show the signed-in user's own name or email, and the engine doesn't edit what a site displays. The model may see those details and repeat them in a report, so give test users fake ones.
 - The read-only policy has one exception: the sign-in form's own request, and only while the engine signs in. See "Sign in" in the [engine guide](docs/ENGINE.md).
 
+## What a page under test can reach
+
+A page the engine opens is treated as hostile. On a read-only target it can't send a write, and on any target it can't write to another host, open a WebSocket to one or reach an internal address the target didn't name. Workers, pop-ups and requests sent as a page closes follow the same rules. If you find a way round them, report it as described at the top of this page.
+
+These gaps are known:
+
+- A page can put data in the address of a GET request to a public host, as it can for any visitor.
+- Messages on a WebSocket to an allowed host aren't checked, even on a read-only target.
+- When you use a proxy of your own, it looks names up again after the engine has checked them.
+
+[Threat model](docs/THREAT-MODEL.md) explains how the limits are enforced.
+
 ## Preview access secrets
 
 A target file can also get the engine past the protection on a staging or preview site: HTTP Basic auth, or a header such as Vercel's `x-vercel-protection-bypass` or Cloudflare Access's `CF-Access-Client-Id` and `CF-Access-Client-Secret`. These secrets follow the same rules.

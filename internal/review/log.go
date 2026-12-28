@@ -3,9 +3,13 @@ package review
 import (
 	"bytes"
 	"encoding/json"
-	"os"
+	"errors"
+	"fmt"
+	"io/fs"
 	"path/filepath"
 	"time"
+
+	"github.com/dummy-run/dummy-run/internal/safefile"
 )
 
 // LogEntry is one line of review-log.jsonl: one decision about one problem, for the records in the
@@ -19,6 +23,18 @@ type LogEntry struct {
 	Severity    string    `json:"severity,omitempty"`
 	Title       string    `json:"title,omitempty"`
 	Applied     []Applied `json:"applied"`
+}
+
+// checkLogs refuses a decision before any record changes when the log beside one of the records is a link or
+// anything else that isn't a regular file. A run folder can come from someone else, and the reviewer's line must not
+// end up in another file.
+func checkLogs(paths []string) error {
+	for _, p := range paths {
+		if err := safefile.Check(filepath.Dir(p), LogName); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("nothing was changed: %w", err)
+		}
+	}
+	return nil
 }
 
 // writeLog adds one line to the log in each directory that holds a changed record.
@@ -40,20 +56,9 @@ func writeLog(fingerprint string, d Decision, applied []Applied) error {
 			return err
 		}
 		line = append(bytes.TrimSpace(line), '\n')
-		f, err := os.OpenFile(filepath.Join(dir, LogName), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o640) //nolint:gosec // next to the records
-		if err != nil {
-			return err
-		}
 		// One write call, so two reviewers on one directory do not interleave a line.
-		_, werr := f.Write(line)
-		if serr := f.Sync(); werr == nil {
-			werr = serr
-		}
-		if cerr := f.Close(); werr == nil {
-			werr = cerr
-		}
-		if werr != nil {
-			return werr
+		if err := safefile.Append(dir, LogName, line, 0o640); err != nil {
+			return err
 		}
 	}
 	return nil

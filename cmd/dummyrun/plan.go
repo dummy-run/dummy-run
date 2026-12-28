@@ -20,6 +20,7 @@ import (
 	"github.com/dummy-run/dummy-run/internal/plan"
 	"github.com/dummy-run/dummy-run/internal/policy"
 	"github.com/dummy-run/dummy-run/internal/provider"
+	"github.com/dummy-run/dummy-run/internal/termtext"
 )
 
 const planHelp = `Usage: dummyrun plan URL --out DIR [--personas N | --persona ID...] [--steps N] [--min-steps N] [--pages URL]... [--pages-file FILE]
@@ -109,30 +110,30 @@ func planCmd(args []string) int {
 	if *pagesFile != "" {
 		more, err := readLines(*pagesFile)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "dummyrun plan:", err)
+			termtext.Fprintln(os.Stderr, "dummyrun plan:", err)
 			return 2
 		}
 		pages = append(pages, more...)
 	}
 	tgt, err := tryTarget(target)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "dummyrun plan:", err)
+		termtext.Fprintln(os.Stderr, "dummyrun plan:", err)
 		return 2
 	}
 	if tgt.Auth, err = preview.auth(nil); err != nil {
-		fmt.Fprintln(os.Stderr, "dummyrun plan:", err)
+		termtext.Fprintln(os.Stderr, "dummyrun plan:", err)
 		return 2
 	}
 	lib, err := libraryFS(*libDir)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "dummyrun plan:", err)
+		termtext.Fprintln(os.Stderr, "dummyrun plan:", err)
 		return 2
 	}
 	if people, err := plan.LoadLibrary(lib); err != nil {
-		fmt.Fprintln(os.Stderr, "dummyrun plan:", err)
+		termtext.Fprintln(os.Stderr, "dummyrun plan:", err)
 		return 2
 	} else if err := knownPersonas(use, people); err != nil {
-		fmt.Fprintln(os.Stderr, "dummyrun plan:", err)
+		termtext.Fprintln(os.Stderr, "dummyrun plan:", err)
 		return 2
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -267,20 +268,20 @@ func readLines(path string) ([]string, error) {
 
 // printPlan says what the plan is, in a few lines.
 func printPlan(w io.Writer, pl *plan.Plan, dir string) {
-	fmt.Fprintf(w, "Your site looks like a %s", plan.SiteWords(pl.SiteType))
+	termtext.Fprintf(w, "Your site looks like a %s", plan.SiteWords(pl.SiteType))
 	if pl.Audience != "" {
-		fmt.Fprintf(w, " for %s", plainText(pl.Audience))
+		termtext.Fprintf(w, " for %s", pl.Audience)
 	}
-	fmt.Fprintln(w, ".")
-	fmt.Fprintln(w, "Journeys to try:")
+	termtext.Fprintln(w, ".")
+	termtext.Fprintln(w, "Journeys to try:")
 	for _, j := range pl.Journeys {
-		fmt.Fprintf(w, "  - %s\n", plainText(j.Name))
+		termtext.Fprintf(w, "  - %s\n", j.Name)
 	}
 	for _, p := range pl.Personas {
-		fmt.Fprintf(w, "Persona %s (%s), scenario %s: %s\n", p.ID, plainText(p.Name), p.Scenario.ID, plainText(p.Why))
+		termtext.Fprintf(w, "Persona %s (%s), scenario %s: %s\n", p.ID, p.Name, p.Scenario.ID, p.Why)
 	}
 	if pl.Source == "fallback" {
-		fmt.Fprintf(w, "This plan comes from what the pages show, without a model: %s.\n", plainText(pl.FallbackReason))
+		termtext.Fprintf(w, "This plan comes from what the pages show, without a model: %s.\n", pl.FallbackReason)
 	}
-	fmt.Fprintf(w, "Cast written to %s\n", dir)
+	termtext.Fprintf(w, "Cast written to %s\n", dir)
 }

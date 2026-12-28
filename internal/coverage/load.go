@@ -2,10 +2,6 @@ package coverage
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
-	"sort"
-	"strings"
 
 	"github.com/dummy-run/dummy-run/internal/record"
 )
@@ -17,7 +13,7 @@ func Load(paths ...string) ([]*record.Record, error) {
 	var out []*record.Record
 	seen := map[string]bool{}
 	for _, p := range paths {
-		names, err := expand(p)
+		names, err := record.Files(p)
 		if err != nil {
 			return nil, err
 		}
@@ -34,29 +30,4 @@ func Load(paths ...string) ([]*record.Record, error) {
 		}
 	}
 	return out, nil
-}
-
-func expand(p string) ([]string, error) {
-	info, err := os.Stat(p)
-	if err != nil {
-		return nil, err
-	}
-	if !info.IsDir() {
-		return []string{p}, nil
-	}
-	entries, err := os.ReadDir(p)
-	if err != nil {
-		return nil, err
-	}
-	var names []string
-	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
-			names = append(names, filepath.Join(p, e.Name()))
-		}
-	}
-	sort.Strings(names)
-	if len(names) == 0 {
-		return nil, fmt.Errorf("%s: no .json run records", p)
-	}
-	return names, nil
 }

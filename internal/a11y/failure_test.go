@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/dummy-run/dummy-run/internal/bidi"
+	"github.com/dummy-run/dummy-run/internal/egress"
 )
 
 // failurePage loads items with fetch, and more with XMLHttpRequest, and shows an error in msg when the fetch fails.
@@ -74,7 +75,7 @@ func TestFailureProbeSendsNoWrites(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 			defer cancel()
 			// The browser is launched as the sweep launches it, with no intercept of its own beside the probe's.
-			b, err := bidi.Launch(ctx, bidi.LaunchOptions{Browser: browser, Headless: true})
+			b, err := bidi.Launch(ctx, bidi.LaunchOptions{Browser: browser, Headless: true, Egress: egress.Anything()})
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -67,7 +68,7 @@ func (s *Server) libraryDir() (string, error) {
 
 // ExtractLibrary writes the persona library built into the program to the user's cache folder and
 // returns it. The folder name holds a hash of the content, so a new version of the program gets its own
-// copy and an existing copy is reused.
+// copy and an existing copy is reused. A user without a cache folder gets a copy for this process alone.
 func ExtractLibrary() (string, error) {
 	h := sha256.New()
 	err := fs.WalkDir(casts.Library, "library", func(p string, d fs.DirEntry, err error) error {
@@ -87,7 +88,7 @@ func ExtractLibrary() (string, error) {
 	}
 	cache, err := os.UserCacheDir()
 	if err != nil {
-		cache = os.TempDir()
+		return temporaryLibrary()
 	}
 	parent := filepath.Join(cache, "dummyrun")
 	final := filepath.Join(parent, "library-"+hex.EncodeToString(h.Sum(nil))[:12])
@@ -102,21 +103,7 @@ func ExtractLibrary() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	err = fs.WalkDir(casts.Library, "library", func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		dst := filepath.Join(tmp, filepath.FromSlash(strings.TrimPrefix(strings.TrimPrefix(p, "library"), "/")))
-		if d.IsDir() {
-			return os.MkdirAll(dst, 0o750)
-		}
-		data, err := casts.Library.ReadFile(p)
-		if err != nil {
-			return err
-		}
-		return os.WriteFile(dst, data, 0o600)
-	})
-	if err != nil {
+	if err := writeLibrary(tmp); err != nil {
 		return "", err
 	}
 	if err := os.Rename(tmp, final); err != nil {
@@ -127,6 +114,59 @@ func ExtractLibrary() (string, error) {
 		return "", err
 	}
 	return final, nil
+}
+
+// temporary is this process's own copy of the library, and what the folder was when it was made.
+var temporary struct {
+	sync.Mutex
+	dir  string
+	made fs.FileInfo
+}
+
+// temporaryLibrary writes the library to a new folder that only this user can open, once for the process. The
+// temporary folder is one other people may write to, so a copy that is already there is never used. That includes one
+// that took this copy's place after the system cleaned the folder.
+func temporaryLibrary() (string, error) {
+	temporary.Lock()
+	defer temporary.Unlock()
+	if temporary.made != nil {
+		now, err := os.Lstat(temporary.dir)
+		_, merr := os.Stat(filepath.Join(temporary.dir, "first-time-visitor", "profile.md"))
+		if err == nil && merr == nil && os.SameFile(now, temporary.made) {
+			return temporary.dir, nil
+		}
+	}
+	dir, err := os.MkdirTemp("", "dummyrun-library-")
+	if err != nil {
+		return "", err
+	}
+	if err := writeLibrary(dir); err != nil {
+		return "", err
+	}
+	made, err := os.Lstat(dir)
+	if err != nil {
+		return "", err
+	}
+	temporary.dir, temporary.made = dir, made
+	return dir, nil
+}
+
+// writeLibrary writes the built-in personas into dir.
+func writeLibrary(dir string) error {
+	return fs.WalkDir(casts.Library, "library", func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		dst := filepath.Join(dir, filepath.FromSlash(strings.TrimPrefix(strings.TrimPrefix(p, "library"), "/")))
+		if d.IsDir() {
+			return os.MkdirAll(dst, 0o750)
+		}
+		data, err := casts.Library.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(dst, data, 0o600)
+	})
 }
 
 func (s *Server) listPersonas(ctx context.Context, _ *mcp.CallToolRequest, _ ListPersonasInput) (*mcp.CallToolResult, ListPersonasOutput, error) {

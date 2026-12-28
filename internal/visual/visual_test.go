@@ -1,13 +1,16 @@
 package visual
 
 import (
+	"encoding/binary"
 	"errors"
+	"hash/crc32"
 	"image"
 	"image/color"
 	"image/png"
 	"math/bits"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -155,5 +158,39 @@ func TestWriteFileLeavesNoTempFiles(t *testing.T) {
 	es, _ := os.ReadDir(dir)
 	if len(es) != 1 {
 		t.Errorf("files left: %v", es)
+	}
+}
+
+// The folder of earlier pictures can come from a repository. A link in it isn't followed, and a small file that
+// claims to be an enormous picture is refused before its pixels are read.
+func TestCompareRefusesLinksAndEnormousPictures(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "screens")
+	if err := os.Mkdir(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	a := fill(40, 30, white)
+	outside := filepath.Join(root, "outside.png")
+	if err := WriteFile(outside, a); err != nil {
+		t.Fatal(err)
+	}
+	linked := filepath.Join(dir, "linked.png")
+	if err := os.Symlink(outside, linked); err != nil {
+		t.Skip("no symbolic links here: ", err)
+	}
+	if _, err := Compare(linked, a, ""); !errors.Is(err, ErrUnreadable) {
+		t.Errorf("a linked picture: %v, want ErrUnreadable", err)
+	}
+	// A PNG header for 60,000 by 60,000 pixels, with nothing after it.
+	head := []byte{0, 0, 0xea, 0x60, 0, 0, 0xea, 0x60, 8, 6, 0, 0, 0}
+	chunk := append([]byte("IHDR"), head...)
+	big := append([]byte("\x89PNG\r\n\x1a\n\x00\x00\x00\x0d"), chunk...)
+	big = binary.BigEndian.AppendUint32(big, crc32.ChecksumIEEE(chunk))
+	huge := filepath.Join(dir, "huge.png")
+	if err := os.WriteFile(huge, big, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Compare(huge, a, ""); !errors.Is(err, ErrUnreadable) || !strings.Contains(err.Error(), "60000 by 60000") {
+		t.Errorf("an enormous picture: %v, want a refusal that gives its size", err)
 	}
 }

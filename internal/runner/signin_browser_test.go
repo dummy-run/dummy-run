@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/dummy-run/dummy-run/internal/cast"
+	"github.com/dummy-run/dummy-run/internal/egress"
 	"github.com/dummy-run/dummy-run/internal/page"
 	"github.com/dummy-run/dummy-run/internal/policy"
 	"github.com/dummy-run/dummy-run/internal/provider"
@@ -270,7 +271,7 @@ func TestSigninSessionFile(t *testing.T) {
 				gate := policy.NewGate(target)
 				ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 				defer cancel()
-				p, err := page.Open(ctx, page.Options{Browser: browser, Headless: true, Width: 1200, Height: 800, RequestHook: signin.Hook(target, gate)})
+				p, err := page.Open(ctx, page.Options{Browser: browser, Egress: egress.ForTarget(target, gate.Forward), Headless: true, Width: 1200, Height: 800, RequestHook: signin.Hook(target, gate)})
 				if err != nil {
 					t.Fatal(err)
 				}

@@ -8,10 +8,12 @@ import (
 	"fmt"
 	htmltemplate "html/template"
 	"io"
-	"os"
-	"path/filepath"
+	"net/http"
 	"strings"
 	texttemplate "text/template" // nosemgrep: go.lang.security.audit.xss.import-text-template.import-text-template -- the Markdown report is not HTML
+
+	"github.com/dummy-run/dummy-run/internal/mdtext"
+	"github.com/dummy-run/dummy-run/internal/safefile"
 )
 
 //go:embed templates/report.html.tmpl templates/report.md.tmpl
@@ -63,7 +65,7 @@ func cap1(s string) string {
 func codes(l []string) string {
 	parts := make([]string, len(l))
 	for i, s := range l {
-		parts[i] = "`" + s + "`"
+		parts[i] = "`" + mdtext.Code(s) + "`"
 	}
 	return strings.Join(parts, " ")
 }
@@ -119,7 +121,6 @@ func commonFuncs() map[string]any {
 		"cap":            cap1,
 		"join":           func(l []string) string { return strings.Join(l, ", ") },
 		"usd":            func(v float64) string { return fmt.Sprintf("$%.2f", v) },
-		"codes":          codes,
 		"f1":             f1,
 		"f2":             f2,
 		"stepText":       stepText,
@@ -136,9 +137,6 @@ func commonFuncs() map[string]any {
 		"plural":         plural,
 		"pages":          pagesTested,
 		"upper":          upperFirst,
-		"cell":           mdCell,
-		"inline":         mdInline,
-		"para":           mdBlock,
 		"inc":            func(i int) int { return i + 1 },
 		"fixRules":       fixRules,
 		"colourRules":    colourRules,
@@ -174,23 +172,21 @@ func renderHTML(w io.Writer, rep *Report) error {
 	return err
 }
 
-var imageTypes = map[string]string{".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
+// imageTypes are the kinds of picture a report embeds, as http.DetectContentType names them from a file's first bytes.
+var imageTypes = map[string]bool{"image/png": true, "image/jpeg": true, "image/gif": true, "image/webp": true}
 
-// embedShot returns a data URI for a screenshot, or "" when the file is missing or too large.
+// embedShot returns a data URI for a screenshot, or "" when the file is missing, too large or not a picture. The file
+// is read only if it is a regular file inside the run folder.
 func embedShot(s Screenshot) htmltemplate.URL {
 	if s.File == "" {
 		return ""
 	}
-	fi, err := os.Stat(s.File)
-	if err != nil || fi.Size() > maxEmbedBytes {
-		return ""
-	}
-	data, err := os.ReadFile(s.File)
+	data, err := safefile.Read(s.dir, s.name, maxEmbedBytes)
 	if err != nil {
 		return ""
 	}
-	typ, ok := imageTypes[strings.ToLower(filepath.Ext(s.File))]
-	if !ok {
+	typ := http.DetectContentType(data)
+	if !imageTypes[typ] {
 		return ""
 	}
 	// The type comes from a fixed list and the rest is base64, so nothing in the URL is markup.
@@ -198,8 +194,13 @@ func embedShot(s Screenshot) htmltemplate.URL {
 	return htmltemplate.URL("data:" + typ + ";base64," + base64.StdEncoding.EncodeToString(data)) //nolint:gosec // see above
 }
 
+// renderMarkdown writes the report as Markdown. A text template escapes nothing by itself, so every value in it that
+// isn't a number goes through one of the functions below. TestNoTextInAMarkdownReportIsLive checks that.
 func renderMarkdown(w io.Writer, rep *Report) error {
-	t, err := texttemplate.New("report.md.tmpl").Funcs(texttemplate.FuncMap(commonFuncs())).ParseFS(templateFS, "templates/report.md.tmpl")
+	funcs := texttemplate.FuncMap(commonFuncs())
+	funcs["text"], funcs["para"], funcs["url"] = mdText, mdtext.Block, mdtext.URL
+	funcs["code"], funcs["codecell"], funcs["codes"] = mdtext.Code, mdtext.CodeCell, codes
+	t, err := texttemplate.New("report.md.tmpl").Funcs(funcs).ParseFS(templateFS, "templates/report.md.tmpl")
 	if err != nil {
 		return err
 	}
@@ -211,34 +212,8 @@ func renderMarkdown(w io.Writer, rep *Report) error {
 	return err
 }
 
-// mdCell makes free text safe inside a Markdown table cell: a pipe would start a new column and a
-// newline would end the row.
-func mdCell(v any) string {
-	s := fmt.Sprint(v)
-	s = strings.NewReplacer("|", `\|`, "\r\n", " ", "\n", " ", "\r", " ").Replace(s)
-	return s
-}
-
-// mdInline makes free text safe inside a Markdown code span or a paragraph: a backtick would end the
-// span and a newline would split the paragraph.
-func mdInline(v any) string {
-	s := fmt.Sprint(v)
-	return strings.NewReplacer("`", "'", "\r\n", " ", "\n", " ", "\r", " ").Replace(s)
-}
-
-// mdBlock makes free text safe as Markdown paragraphs: it keeps the line breaks but escapes what would start a
-// heading, quote, list, table, fence, rule or HTML block, so model text cannot change the report's structure.
-func mdBlock(v any) string {
-	lines := strings.Split(strings.ReplaceAll(fmt.Sprint(v), "\r\n", "\n"), "\n")
-	for i, l := range lines {
-		l = strings.TrimLeft(l, " \t")
-		if l != "" && strings.ContainsRune("#>|-+*=`~<_", rune(l[0])) {
-			l = `\` + l
-		}
-		lines[i] = l
-	}
-	return strings.Join(lines, "\n")
-}
+// mdText is mdtext.Text for the template, which also prints numbers with it.
+func mdText(v any) string { return mdtext.Text(fmt.Sprint(v)) }
 
 // colourRules keeps the failed rules that have colour suggestions, in report order.
 func colourRules(rules []AxeRule) []AxeRule {

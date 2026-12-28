@@ -12,6 +12,8 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+
+	"github.com/dummy-run/dummy-run/internal/childenv"
 )
 
 // Version is the Lighthouse release the docs name and the tests ran.
@@ -77,6 +79,7 @@ func Run(ctx context.Context, bin, url, debugger string) (*Result, error) {
 		"--only-categories="+strings.Join(Categories, ","),
 		"--output=json", "--output-path=stdout", "--quiet",
 		"--disable-storage-reset", "--form-factor=desktop", "--screenEmulation.disabled", "--throttling-method=provided")
+	cmd.Env = childenv.Clean()
 	cmd.Stdout, cmd.Stderr = &out, &stderr
 	if err := cmd.Run(); err != nil {
 		return nil, fmt.Errorf("lighthouse: %w: %s", err, lastLine(stderr.String()))

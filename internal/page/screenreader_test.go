@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/dummy-run/dummy-run/internal/bidi"
+	"github.com/dummy-run/dummy-run/internal/egress"
 	"github.com/dummy-run/dummy-run/internal/page"
 )
 
@@ -19,7 +20,7 @@ func TestScreenReaderReadsThePage(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 			defer cancel()
 			srv := outlineServer(t, outlinePage)
-			p, err := page.Open(ctx, page.Options{Browser: browser, Headless: true, Width: 1200, Height: 800, ScreenReader: true})
+			p, err := page.Open(ctx, page.Options{Browser: browser, Egress: egress.Anything(), Headless: true, Width: 1200, Height: 800, ScreenReader: true})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -67,7 +68,7 @@ func TestScreenReaderIgnoresAPageReader(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 			defer cancel()
 			srv := outlineServer(t, fake)
-			p, err := page.Open(ctx, page.Options{Browser: browser, Headless: true, Width: 1200, Height: 800, ScreenReader: true})
+			p, err := page.Open(ctx, page.Options{Browser: browser, Egress: egress.Anything(), Headless: true, Width: 1200, Height: 800, ScreenReader: true})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -95,7 +96,7 @@ func TestScreenReaderGivesUpOnAFrozenPage(t *testing.T) {
 			defer cancel()
 			srv := outlineServer(t, `<!doctype html><html lang="en"><title>Frozen</title><main><h1>Frozen</h1></main>
 <script>setTimeout(() => { for (;;) {} }, 200)</script></html>`)
-			b, err := bidi.Launch(ctx, bidi.LaunchOptions{Browser: browser, Headless: true})
+			b, err := bidi.Launch(ctx, bidi.LaunchOptions{Browser: browser, Headless: true, Egress: egress.Anything()})
 			if err != nil {
 				t.Fatal(err)
 			}

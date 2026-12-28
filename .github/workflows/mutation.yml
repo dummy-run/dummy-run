@@ -12,6 +12,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # How many parts the packages are split into: the length of the shard list below. Each part checks that they agree,
+  # since the summary uses this number to tell when a part is missing.
+  SHARDS: "8"
+
 jobs:
   gremlins:
     name: Unit tests catch code changes (part ${{ matrix.shard }})
@@ -20,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,7 +39,13 @@ jobs:
       - name: Unleash the gremlins
         env:
           SHARD: ${{ matrix.shard }}
-        run: bin/mutation mutation "$SHARD" 4
+          PARTS: ${{ strategy.job-total }}
+        run: |
+          if [ "$PARTS" != "$SHARDS" ]; then
+            echo "::error::The matrix has $PARTS shards and SHARDS says $SHARDS. Change both together."
+            exit 1
+          fi
+          bin/mutation mutation "$SHARD" "$SHARDS"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -56,4 +67,4 @@ jobs:
           pattern: mutation-*
           path: mutation
       - name: Summarise
-        run: python3 bin/mutation-summary --shards 4 mutation >> "$GITHUB_STEP_SUMMARY"
+        run: python3 bin/mutation-summary --shards "$SHARDS" mutation >> "$GITHUB_STEP_SUMMARY"

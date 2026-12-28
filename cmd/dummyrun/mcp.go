@@ -16,6 +16,7 @@ import (
 	"github.com/dummy-run/dummy-run/internal/mcpserver"
 	"github.com/dummy-run/dummy-run/internal/provider"
 	"github.com/dummy-run/dummy-run/internal/telemetry"
+	"github.com/dummy-run/dummy-run/internal/termtext"
 )
 
 const mcpUsage = `Usage:
@@ -112,7 +113,7 @@ func mcpCmd(args []string) int {
 	}
 	parsed, err := mcpserver.ParseOrigins(allow)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "dummyrun mcp:", err)
+		termtext.Fprintln(os.Stderr, "dummyrun mcp:", err)
 		return 2
 	}
 	if len(casts) == 0 {

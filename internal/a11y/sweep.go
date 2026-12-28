@@ -17,14 +17,17 @@ import (
 
 	"github.com/dummy-run/dummy-run/internal/access"
 	"github.com/dummy-run/dummy-run/internal/bidi"
+	"github.com/dummy-run/dummy-run/internal/egress"
 	"github.com/dummy-run/dummy-run/internal/journey"
 	"github.com/dummy-run/dummy-run/internal/lighthouse"
 	"github.com/dummy-run/dummy-run/internal/links"
+	"github.com/dummy-run/dummy-run/internal/onetab"
 	"github.com/dummy-run/dummy-run/internal/page"
 	"github.com/dummy-run/dummy-run/internal/record"
 	"github.com/dummy-run/dummy-run/internal/robots"
 	"github.com/dummy-run/dummy-run/internal/signin"
 	"github.com/dummy-run/dummy-run/internal/telemetry"
+	"github.com/dummy-run/dummy-run/internal/termtext"
 	"github.com/dummy-run/dummy-run/internal/validate"
 )
 
@@ -510,7 +513,7 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 	runs := make([][]PageResult, 0, repeats)
 	for r := range repeats {
 		if repeats > 1 && cfg.Log != nil {
-			_, _ = fmt.Fprintf(cfg.Log, "repeat %d of %d\n", r+1, repeats)
+			termtext.Fprintf(cfg.Log, "repeat %d of %d\n", r+1, repeats)
 		}
 		start := len(rep.Results)
 		rep.repeat = r
@@ -577,7 +580,7 @@ func robotsFor(ctx context.Context, cfg Config, byOrigin map[string]*robots.Resu
 	}
 	byOrigin[origin] = res
 	if cfg.Log != nil {
-		_, _ = fmt.Fprintf(cfg.Log, "robots: %s: %s\n", origin, res.Status)
+		termtext.Fprintf(cfg.Log, "robots: %s: %s\n", origin, res.Status)
 	}
 	return res, nil
 }
@@ -648,7 +651,8 @@ func sweepScheme(ctx context.Context, cfg Config, scheme string, textScale int, 
 	if err != nil {
 		return err
 	}
-	lo := bidi.LaunchOptions{Browser: cfg.Browser, Headless: cfg.Headless, Args: args, FirefoxPrefs: prefs}
+	lo := bidi.LaunchOptions{Browser: cfg.Browser, Headless: cfg.Headless, Args: args, FirefoxPrefs: prefs,
+		Egress: egress.ForSites(cfg.URLs), DevTools: cfg.Lighthouse}
 	if lo, err = bidi.WithTextScale(lo, textScale); err != nil {
 		return err
 	}
@@ -667,7 +671,7 @@ func sweepScheme(ctx context.Context, cfg Config, scheme string, textScale int, 
 			return err
 		}
 	}
-	if err := keepToOneTab(ctx, b.Conn); err != nil {
+	if err := onetab.Keep(ctx, b.Conn, nil); err != nil {
 		return fmt.Errorf("a11y: keep pages to one tab: %w", err)
 	}
 	// Like the tab guards, this one stays on until the browser closes.
@@ -726,7 +730,7 @@ func sweepScheme(ctx context.Context, cfg Config, scheme string, textScale int, 
 				if textScale > 100 {
 					shade += fmt.Sprintf(" text %d%%", textScale)
 				}
-				_, _ = fmt.Fprintf(cfg.Log, "%s %-7s %-5s %s: %s\n", cfg.Browser, vp.Name, shade, u, status)
+				termtext.Fprintf(cfg.Log, "%s %-7s %-5s %s: %s\n", cfg.Browser, vp.Name, shade, u, status)
 			}
 		}
 	}
@@ -873,6 +877,10 @@ func testPage(ctx context.Context, conn *bidi.Conn, cx string, cfg Config, u str
 			res.FailureProbeSkipped = "not run with preview access, which answers the same requests"
 		} else {
 			failureCheck(ctx, conn, cfg, u, vp, &res, func(raw string) (bool, string) { return rep.robotsAllows(ctx, cfg, raw) })
+			if res.FailureProbe != nil && rep.opened != nil {
+				// The probe has a count of its own.
+				rep.opened.stopped.Add(-int32(res.FailureProbe.refused)) //nolint:gosec // a count of requests in one page load
+			}
 			res.Advice = append(res.Advice, failureFindings(res.FailureProbe, path, cfg.Allow)...)
 		}
 	}
@@ -1087,7 +1095,7 @@ func tryTasks(ctx context.Context, conn *bidi.Conn, cx string, cfg Config, u str
 			return nil, 0, err
 		}
 	}
-	t, err = page.TryTasks(ctx, conn, tab, u, page.MaxTasks, func(ctx context.Context) error { return guardClosedRoots(ctx, conn, tab) })
+	t, err = page.TryTasks(ctx, conn, tab, u, page.MaxTasks, func(ctx context.Context) error { return onetab.GuardClosedRoots(ctx, conn, tab) })
 	return t, guard.Stopped(), err
 }
 

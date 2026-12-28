@@ -79,6 +79,9 @@ func (t Target) publicHost(host string) bool {
 	return true
 }
 
+// InternalName reports whether a host name can only be an internal one, such as localhost or a name with no dot.
+func InternalName(host string) bool { return internalName(host) }
+
 func internalName(host string) bool {
 	host = normHost(host)
 	if host == "localhost" || !strings.Contains(host, ".") && net.ParseIP(host) == nil {
@@ -108,6 +111,9 @@ var (
 	_, nat64, _     = net.ParseCIDR("64:ff9b::/96")
 	_, sixToFour, _ = net.ParseCIDR("2002::/16")
 )
+
+// InternalIP reports whether an address is not a public destination: loopback, private, link-local or special use.
+func InternalIP(ip net.IP) bool { return internalIP(ip) }
 
 func internalIP(ip net.IP) bool {
 	if ip == nil {
@@ -165,6 +171,9 @@ type pending struct {
 	ips  []net.IP
 	err  error
 }
+
+// LookupHost resolves a name with the system resolver, and keeps the answer for a minute.
+func LookupHost(ctx context.Context, host string) ([]net.IP, error) { return defaultLookup(ctx, host) }
 
 func defaultLookup(ctx context.Context, host string) ([]net.IP, error) {
 	lookupCache.Lock()

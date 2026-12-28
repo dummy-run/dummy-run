@@ -27,7 +27,7 @@ The cache is os.UserCacheDir()/dummyrun/browsers. DUMMYRUN_BROWSER_CACHE moves i
 DUMMYRUN_CHROMEDRIVER and DUMMYRUN_FIREFOX still win over the cache when you set them.`
 
 func browsersCmd(args []string) int {
-	if len(args) == 0 {
+	if len(args) < 1 {
 		fmt.Fprintln(os.Stderr, browsersUsage)
 		return 2
 	}

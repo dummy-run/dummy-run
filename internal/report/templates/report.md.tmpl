@@ -1,60 +1,60 @@
-# {{.Title}}
+# {{text .Title}}
 
 *Audit report*
 
-{{if .Client}}- Prepared for: {{.Client}}
+{{if .Client}}- Prepared for: {{text .Client}}
 {{end -}}
-{{range .Scope.Targets}}{{if .BaseURL}}- Target: {{.BaseURL}}
+{{range .Scope.Targets}}{{if .BaseURL}}- Target: {{url .BaseURL}}
 {{end}}{{end -}}
-{{if .Scope.StartedAt}}- Tested: {{period .Scope}}
+{{if .Scope.StartedAt}}- Tested: {{text (period .Scope)}}
 {{end -}}
-- Report date: {{longDate .Date}}
-{{if .Baseline}}- Compared with: {{.Baseline.Title}}, {{longDate .Baseline.Date}}
+- Report date: {{text (longDate .Date)}}
+{{if .Baseline}}- Compared with: {{text .Baseline.Title}}, {{text (longDate .Baseline.Date)}}
 {{end -}}
-- Findings included: {{.Basis}}
-- Made with: dummyrun {{.ToolVersion}}
+- Findings included: {{text .Basis}}
+- Made with: dummyrun {{text .ToolVersion}}
 
-{{range .Summary.Text}}{{.}}
+{{range .Summary.Text}}{{text .}}
 
 {{end}}## Summary
 
 | Severity | Problems found |
 |---|---:|
 {{- range $sev := severities}}
-| {{cell (cap $sev)}} | {{index $.Summary.BySeverity $sev}} |
+| {{text (cap $sev)}} | {{index $.Summary.BySeverity $sev}} |
 {{- end}}
 
 {{if .Summary.NotReviewed}}Not reviewed: {{plural .Summary.NotReviewed "finding" "findings"}}. A model reported what it found and no person has checked the evidence.
 
-{{end}}{{range .Warnings}}{{.}}
+{{end}}{{range .Warnings}}{{text .}}
 
 {{end}}### The key numbers
 
 | Measure | Value |
 |---|---:|
-| Problems found | {{cell .Summary.FindingsTotal}} ({{cell .Summary.Confirmed}} confirmed by a person) |
-| Runs | {{cell .Scope.Runs.Total}} ({{cell .Scope.Runs.Completed}} completed) |
+| Problems found | {{text .Summary.FindingsTotal}} ({{text .Summary.Confirmed}} confirmed by a person) |
+| Runs | {{text .Scope.Runs.Total}} ({{text .Scope.Runs.Completed}} completed) |
 | Personas | {{len .Scope.Personas}} |
-| Routes visited | {{len .Scope.Routes}}{{if .Coverage.RouteUniverse}} of {{cell .Coverage.RouteUniverse}} known{{end}} |
+| Routes visited | {{len .Scope.Routes}}{{if .Coverage.RouteUniverse}} of {{text .Coverage.RouteUniverse}} known{{end}} |
 {{- if .Axe}}
-| Pages in the axe sweep | {{cell .Axe.Pages}} ({{cell .Axe.FailingNodes}} failing {{if eq .Axe.FailingNodes 1}}element{{else}}elements{{end}}) |
+| Pages in the axe sweep | {{text .Axe.Pages}} ({{text .Axe.FailingNodes}} failing {{if eq .Axe.FailingNodes 1}}element{{else}}elements{{end}}) |
 {{- end}}
 {{- if .Baseline}}
-| Since the baseline | {{cell .Summary.New}} new, {{cell .Summary.StillPresent}} still present, {{cell .Summary.Fixed}} not seen again |
+| Since the baseline | {{text .Summary.New}} new, {{text .Summary.StillPresent}} still present, {{text .Summary.Fixed}} not seen again |
 {{- end}}
 
 ### How sure you can be
 
-{{howSure .Coverage}}
+{{text (howSure .Coverage)}}
 
 ### What was tested
 
 {{if .Scope.Runs.Total -}}
-{{range .Scope.Targets}}- Target: {{.BaseURL}}, build `{{.Build}}` ({{.BuildKind}}), {{.Environment}}
+{{range .Scope.Targets}}- Target: {{url .BaseURL}}, build `{{code .Build}}` ({{text .BuildKind}}), {{text .Environment}}
 {{end -}}
-- Personas: {{range $i, $p := .Scope.Personas}}{{if $i}}, {{end}}{{$p.ID}} ({{$p.Role}}){{end}}
-- Scenarios: {{range $i, $s := .Scope.Scenarios}}{{if $i}}; {{end}}{{$s.Title}}{{end}}
-- Browsers: {{range $i, $b := .Scope.Browsers}}{{if $i}}, {{end}}{{$b.Name}} {{$b.Version}}{{end}}
+- Personas: {{range $i, $p := .Scope.Personas}}{{if $i}}, {{end}}{{text $p.ID}} ({{text $p.Role}}){{end}}
+- Scenarios: {{range $i, $s := .Scope.Scenarios}}{{if $i}}; {{end}}{{text $s.Title}}{{end}}
+- Browsers: {{range $i, $b := .Scope.Browsers}}{{if $i}}, {{end}}{{text $b.Name}} {{text $b.Version}}{{end}}
 {{- if .Axe}}
 - Axe sweep: {{.Axe.Pages}} {{if eq .Axe.Pages 1}}page{{else}}pages{{end}} in {{.Axe.Runs}} {{if eq .Axe.Runs 1}}setting{{else}}settings{{end}}
 {{- end}}
@@ -67,7 +67,7 @@ No persona runs were given. This report holds the axe sweep only.
 Personas also reported what went well. A model wrote these notes and no person has checked them, so they are observations and not findings.
 
 {{range .Worked -}}
-- {{.Text}} ({{.Runs}} of {{$.Scope.Runs.Total}} runs; {{join .Personas}})
+- {{text .Text}} ({{.Runs}} of {{$.Scope.Runs.Total}} runs; {{text (join .Personas)}})
 {{end}}
 {{end -}}
 > Read this as a sample. This report tells you what the runs met. It is not a certificate and it does not say the site meets a standard. A problem nobody ran into is not in it. See [What this report is not](#what-this-report-is-not).
@@ -75,13 +75,13 @@ Personas also reported what went well. A model wrote these notes and no person h
 {{with .Plan -}}
 ## What we tested and why
 
-{{inline .Intro}}
+{{text .Intro}}
 
 {{range .Journeys -}}
-- **{{inline .Name}}.**{{if .Why}} {{inline .Why}}{{end}}
+- **{{text .Name}}.**{{if .Why}} {{text .Why}}{{end}}
 {{end}}
 {{range .Personas -}}
-{{inline .Text}}
+{{text .Text}}
 
 {{end -}}
 {{end -}}
@@ -92,72 +92,72 @@ The findings are sorted by severity, then by the number of runs that found them.
 {{if not .Findings}}This report has no persona findings.
 
 {{end}}
-{{- range sevGroups .Findings}}### {{cap .Severity}} ({{plural (len .Items) "finding" "findings"}})
+{{- range sevGroups .Findings}}### {{text (cap .Severity)}} ({{plural (len .Items) "finding" "findings"}})
 
-{{range .Items}}{{$f := .Finding}}#### {{$f.Title}}
+{{range .Items}}{{$f := .Finding}}#### {{text $f.Title}}
 
-{{cap $f.Severity}}. {{statusText $f.Status}}. {{cap $f.Confidence}} confidence.{{if $f.Baseline}} {{baselineText $f.Baseline}}.{{end}}
+{{text (cap $f.Severity)}}. {{statusText $f.Status}}. {{text (cap $f.Confidence)}} confidence.{{if $f.Baseline}} {{text (baselineText $f.Baseline)}}.{{end}}
 
-{{$place := placeText $f.Route $f.Locus}}{{if $place}}{{upper $place}}{{if $f.Route}} (`{{$f.Route}}`){{end}}
+{{$place := placeText $f.Route $f.Locus}}{{if $place}}{{text (upper $place)}}{{if $f.Route}} (`{{code $f.Route}}`){{end}}
 
 {{end}}{{if $f.Body}}{{para $f.Body}}
 
 {{end}}| | |
 |---|---|
 {{- with whereText $f}}
-| Where it is | {{cell .}} |
+| Where it is | {{text .}} |
 {{- end}}
 {{- if $f.Quote}}
-| On the page | "{{cell $f.Quote}}" |
+| On the page | "{{text $f.Quote}}" |
 {{- end}}
 {{- if $f.Symptom}}
-| What went wrong | {{cell (symptomText $f.Symptom)}} |
+| What went wrong | {{text (symptomText $f.Symptom)}} |
 {{- end}}
-| Who hit it | {{cell (whoText $ $f)}} |
+| Who hit it | {{text (whoText $ $f)}} |
 {{- if $f.State}}
-| When | {{cell $f.State}} |
+| When | {{text $f.State}} |
 {{- end}}
 {{- if $f.WCAG}}
-| WCAG 2.2 | {{cell (wcagText $f.WCAG)}} |
+| WCAG 2.2 | {{text (wcagText $f.WCAG)}} |
 {{- end}}
 {{- if $f.FixText}}
-| How to fix it | {{cell $f.FixText}} |
+| How to fix it | {{text $f.FixText}} |
 {{- end}}
 {{- if $f.EN301549}}
-| EN 301 549 | {{cell (join $f.EN301549)}} |
+| EN 301 549 | {{text (join $f.EN301549)}} |
 {{- end}}
-| Review | {{if eq $f.Status "confirmed"}}Confirmed{{if $f.Reviewers}} by {{cell (join $f.Reviewers)}}{{end}}{{if $f.ReviewedAt}} on {{longDate $f.ReviewedAt}}{{end}}{{if $f.Reason}}. Reason: {{cell $f.Reason}}{{end}}{{else}}Not reviewed. No person has checked this finding{{end}} |
-| How sure | {{confidenceText $f.Confidence}} {{cell $f.ConfidenceReason}} |
+| Review | {{if eq $f.Status "confirmed"}}Confirmed{{if $f.Reviewers}} by {{text (join $f.Reviewers)}}{{end}}{{if $f.ReviewedAt}} on {{text (longDate $f.ReviewedAt)}}{{end}}{{if $f.Reason}}. Reason: {{text $f.Reason}}{{end}}{{else}}Not reviewed. No person has checked this finding{{end}} |
+| How sure | {{text (confidenceText $f.Confidence)}} {{text $f.ConfidenceReason}} |
 {{- if $f.HelpURL}}
-| Fix guidance | {{cell $f.HelpURL}} |
+| Fix guidance | {{url $f.HelpURL}} |
 {{- end}}
 {{- with $f.Fix}}
-| How to fix | {{cell .Summary}} Usually done by {{.Owner}}. |
+| How to fix | {{text .Summary}} Usually done by {{text .Owner}}. |
 {{- end}}
 {{- with $f.Fix}}
 
 How to fix:
 
-{{range $n, $s := .Steps}}{{$n | inc}}. {{$s}}
+{{range $n, $s := .Steps}}{{$n | inc}}. {{text $s}}
 {{end}}
 {{- end}}
 
 How to reproduce:
 
-{{range $n, $step := reproSteps $f}}{{$n | inc}}. {{$step}}
+{{range $n, $step := reproSteps $f}}{{$n | inc}}. {{text $step}}
 {{end}}
-What goes wrong: {{$f.Title}}
+What goes wrong: {{text $f.Title}}
 
-{{range $f.Screenshots}}*{{shotCaption $f .}}.*{{with lookAt $f}} {{.}}{{end}}
+{{range $f.Screenshots}}*{{text (shotCaption $f .)}}.*{{with lookAt $f}} {{text .}}{{end}}
 
-{{end}}Technical details: run `{{inline $f.Reproduction.Run}}`{{if $f.Reproduction.Steps}}, step{{if gt (len $f.Reproduction.Steps) 1}}s{{end}} {{range $j, $st := $f.Reproduction.Steps}}{{if $j}}, {{end}}{{$st.N}}{{end}}{{end}}; persona `{{inline $f.Reproduction.Persona}}` on {{inline $f.Reproduction.Device}} in {{inline $f.Reproduction.Browser}}; kind {{$f.Kind}}{{if $f.Symptom}}; symptom `{{$f.Symptom}}`{{end}}{{if $f.Locus}}; locus `{{inline $f.Locus}}`{{end}}; evidence {{inline $f.Evidence}}; fingerprint `{{if $f.Fingerprint}}{{inline $f.Fingerprint}}{{else}}none{{end}}`{{range $f.Screenshots}}; screenshot `{{inline .Path}}` next to the run record{{end}}.
-{{- if gt (len $f.Instances) 1}} Also seen in: {{range $j, $in := $f.Instances}}{{if $j}}, {{end}}{{$in.Run}}{{if ne $in.Status "confirmed"}} (not reviewed){{end}}{{end}}.
+{{end}}Technical details: run `{{code $f.Reproduction.Run}}`{{if $f.Reproduction.Steps}}, step{{if gt (len $f.Reproduction.Steps) 1}}s{{end}} {{range $j, $st := $f.Reproduction.Steps}}{{if $j}}, {{end}}{{$st.N}}{{end}}{{end}}; persona `{{code $f.Reproduction.Persona}}` on {{text $f.Reproduction.Device}} in {{text $f.Reproduction.Browser}}; kind {{text $f.Kind}}{{if $f.Symptom}}; symptom `{{code $f.Symptom}}`{{end}}{{if $f.Locus}}; locus `{{code $f.Locus}}`{{end}}; evidence {{text $f.Evidence}}; fingerprint `{{if $f.Fingerprint}}{{code $f.Fingerprint}}{{else}}none{{end}}`{{range $f.Screenshots}}; screenshot `{{code .Path}}` next to the run record{{end}}.
+{{- if gt (len $f.Instances) 1}} Also seen in: {{range $j, $in := $f.Instances}}{{if $j}}, {{end}}{{text $in.Run}}{{if ne $in.Status "confirmed"}} (not reviewed){{end}}{{end}}.
 {{- end}}
 
 {{end}}{{end}}
 {{- if .Axe}}## Axe sweep and layout checks
 
-The sweep ran axe-core {{.Axe.AxeVersion}} with {{.Axe.Tool}} on {{.Axe.Pages}} {{if eq .Axe.Pages 1}}page{{else}}pages{{end}} in {{.Axe.Runs}} {{if eq .Axe.Runs 1}}setting{{else}}settings{{end}} (browser, viewport and colour scheme), on {{join .Axe.Browsers}}. It checked the rules with these tags: {{codes .Axe.Tags}}{{if .Axe.AdviceTags}}. It also checked {{codes .Axe.AdviceTags}}, and lists the rules from those that are not WCAG A or AA rules as advice{{end}}. It found {{.Axe.FailingNodes}} failing {{if eq .Axe.FailingNodes 1}}element{{else}}elements{{end}}{{if .Axe.AllowedNodes}} and set aside {{.Axe.AllowedNodes}} on the allow-list{{end}}.
+The sweep ran axe-core {{text .Axe.AxeVersion}} with {{text .Axe.Tool}} on {{.Axe.Pages}} {{if eq .Axe.Pages 1}}page{{else}}pages{{end}} in {{.Axe.Runs}} {{if eq .Axe.Runs 1}}setting{{else}}settings{{end}} (browser, viewport and colour scheme), on {{text (join .Axe.Browsers)}}. It checked the rules with these tags: {{codes .Axe.Tags}}{{if .Axe.AdviceTags}}. It also checked {{codes .Axe.AdviceTags}}, and lists the rules from those that are not WCAG A or AA rules as advice{{end}}. It found {{.Axe.FailingNodes}} failing {{if eq .Axe.FailingNodes 1}}element{{else}}elements{{end}}{{if .Axe.AllowedNodes}} and set aside {{.Axe.AllowedNodes}} on the allow-list{{end}}.
 
 {{if .Axe.Rules -}}
 ### Rules that failed
@@ -165,7 +165,7 @@ The sweep ran axe-core {{.Axe.AxeVersion}} with {{.Axe.Tool}} on {{.Axe.Pages}} 
 | Rule | What it checks | Severity | Impact | WCAG 2.2 | Elements | How sure | Fix guidance |
 |---|---|---|---|---|---:|---|---|
 {{- range .Axe.Rules}}
-| `{{cell .Rule}}` | {{cell .Help}}{{if .Baseline}} ({{cell (baselineText .Baseline)}}){{end}} | {{cap .Severity}} | {{if .Impact}}{{cell (cap .Impact)}}{{else}}No impact given{{end}} | {{if .WCAG}}{{cell (join .WCAG)}}{{if .EN301549}} (EN 301 549 {{cell (join .EN301549)}}){{end}}{{else}}Not recorded{{end}} | {{cell .Elements}} | {{cap .Confidence}}. {{cell .ConfidenceReason}} | {{if .HelpURL}}{{cell .HelpURL}}{{else}}None recorded{{end}} |
+| `{{codecell .Rule}}` | {{text .Help}}{{if .Baseline}} ({{text (baselineText .Baseline)}}){{end}} | {{text (cap .Severity)}} | {{if .Impact}}{{text (cap .Impact)}}{{else}}No impact given{{end}} | {{if .WCAG}}{{text (join .WCAG)}}{{if .EN301549}} (EN 301 549 {{text (join .EN301549)}}){{end}}{{else}}Not recorded{{end}} | {{text .Elements}} | {{text (cap .Confidence)}}. {{text .ConfidenceReason}} | {{if .HelpURL}}{{url .HelpURL}}{{else}}None recorded{{end}} |
 {{- end}}
 
 ### Where each rule failed
@@ -173,7 +173,7 @@ The sweep ran axe-core {{.Axe.AxeVersion}} with {{.Axe.Tool}} on {{.Axe.Pages}} 
 | Rule | Page | Elements | Settings |
 |---|---|---|---|
 {{- range $r := .Axe.Rules}}{{range $r.Pages}}
-| `{{cell $r.Rule}}` | {{cell .URL}} | {{range $k, $t := .Targets}}{{if $k}}, {{end}}`{{cell $t}}`{{end}} | {{cell (join .Settings)}} |
+| `{{codecell $r.Rule}}` | {{url .URL}} | {{range $k, $t := .Targets}}{{if $k}}, {{end}}`{{codecell $t}}`{{end}} | {{text (join .Settings)}} |
 {{- end}}{{end}}
 {{- if colourRules .Axe.Rules}}
 
@@ -184,7 +184,7 @@ For each pair of colours that failed, the nearest text colour that meets the rat
 | Rule | Text | Background | Contrast | Needs | Text that meets it | Background that meets it | Elements |
 |---|---|---|---|---|---|---|---|
 {{- range $r := colourRules .Axe.Rules}}{{range $r.Colours}}
-| `{{cell $r.Rule}}` | `{{cell .Text}}` | `{{cell .Background}}` | {{printf "%.2f" .Ratio}}:1 | {{.Need}}:1 | {{if .TextFix}}`{{cell .TextFix}}`{{else}}None at this hue{{end}} | {{if .BackgroundFix}}`{{cell .BackgroundFix}}`{{else}}None at this hue{{end}} | {{cell .Elements}} |
+| `{{codecell $r.Rule}}` | `{{codecell .Text}}` | `{{codecell .Background}}` | {{printf "%.2f" .Ratio}}:1 | {{.Need}}:1 | {{if .TextFix}}`{{codecell .TextFix}}`{{else}}None at this hue{{end}} | {{if .BackgroundFix}}`{{codecell .BackgroundFix}}`{{else}}None at this hue{{end}} | {{text .Elements}} |
 {{- end}}{{end}}
 {{- end}}
 {{- if fixRules .Axe.Rules}}
@@ -206,7 +206,7 @@ Axe cannot decide these rules alone. A person has to look.
 | Rule | What it checks | WCAG 2.2 | Pages |
 |---|---|---|---|
 {{- range .Axe.NeedsReview}}
-| `{{cell .Rule}}` | {{cell .Help}} | {{if .WCAG}}{{cell (join .WCAG)}}{{else}}Not recorded{{end}} | {{range $k, $p := .Pages}}{{if $k}}, {{end}}{{cell $p.URL}}{{end}} |
+| `{{codecell .Rule}}` | {{text .Help}} | {{if .WCAG}}{{text (join .WCAG)}}{{else}}Not recorded{{end}} | {{range $k, $p := .Pages}}{{if $k}}, {{end}}{{url $p.URL}}{{end}} |
 {{- end}}
 
 {{end -}}
@@ -217,7 +217,7 @@ These are axe's best-practice rules that are not WCAG A or AA rules (a few are W
 | Rule | What it checks | Elements | Pages |
 |---|---|---|---|
 {{- range .Axe.Advice}}
-| `{{cell .Rule}}` | {{cell .Help}}{{if .HelpURL}} ({{cell .HelpURL}}){{end}} | {{cell .Elements}} | {{range $k, $p := .Pages}}{{if $k}}, {{end}}{{cell $p.URL}}{{end}} |
+| `{{codecell .Rule}}` | {{text .Help}}{{if .HelpURL}} ({{url .HelpURL}}){{end}} | {{text .Elements}} | {{range $k, $p := .Pages}}{{if $k}}, {{end}}{{url $p.URL}}{{end}} |
 {{- end}}
 {{- if fixRules .Axe.Advice}}
 
@@ -233,24 +233,24 @@ Each rule below is one of Dummy Run's own checks. The steps are general. Check t
 | Page | Setting | Error |
 |---|---|---|
 {{- range .Axe.Errors}}
-| {{cell .URL}} | {{cell .Setting}} | {{cell .Message}} |
+| {{url .URL}} | {{text .Setting}} | {{text .Message}} |
 {{- end}}
 
 {{end -}}
 {{end -}}
 {{- if .Baseline}}## Since the baseline
 
-The baseline is the report titled {{.Baseline.Title}} of {{longDate .Baseline.Date}}. Findings are matched by fingerprint. A finding the baseline had and this report did not find again is marked fixed. A sample can miss a problem that is still there.
+The baseline is the report titled {{text .Baseline.Title}} of {{text (longDate .Baseline.Date)}}. Findings are matched by fingerprint. A finding the baseline had and this report did not find again is marked fixed. A sample can miss a problem that is still there.
 
 | New since the baseline | Still present | Not seen again |
 |---:|---:|---:|
-| {{cell .Summary.New}} | {{cell .Summary.StillPresent}} | {{cell .Summary.Fixed}} |
+| {{text .Summary.New}} | {{text .Summary.StillPresent}} | {{text .Summary.Fixed}} |
 
 {{if .Fixed -}}
 | Severity | Problem | Source |
 |---|---|---|
 {{- range .Fixed}}
-| {{cell (cap .Severity)}} | {{cell .Title}} | {{if eq .Source "axe"}}Axe sweep{{else}}Persona run{{end}} |
+| {{text (cap .Severity)}} | {{text .Title}} | {{if eq .Source "axe"}}Axe sweep{{else}}Persona run{{end}} |
 {{- end}}
 {{else -}}
 Nothing from the baseline is missing from this report.
@@ -261,7 +261,7 @@ Nothing from the baseline is missing from this report.
 Each run signs one fictional user, called a persona, in to the app in a real browser. The persona works through a scenario and reports what broke, what confused it and what its role should not have seen. Findings are folded together when they share a fingerprint, which is a hash of the route, the control and the kind of symptom.
 
 {{if .Scope.Runs.Total -}}
-- Period: {{.Scope.StartedAt}} to {{.Scope.EndedAt}}
+- Period: {{text .Scope.StartedAt}} to {{text .Scope.EndedAt}}
 - Runs: {{.Scope.Runs.Total}} in total: {{.Scope.Runs.Completed}} completed, {{.Scope.Runs.Blocked}} blocked, {{.Scope.Runs.Errored}} errored and {{.Scope.Runs.BudgetExhausted}} out of budget
 - Model cost: {{usd .Scope.Cost.USD}} over {{.Scope.Cost.ModelCalls}} model calls ({{.Scope.Cost.InputTokens}} input and {{.Scope.Cost.OutputTokens}} output tokens){{if .Scope.Cost.UnpricedRuns}}. {{.Scope.Cost.UnpricedRuns}} runs used a model with no price, so the cost is a floor{{end}}
 - Routes visited: {{len .Scope.Routes}}{{if .Scope.Routes}} ({{codes .Scope.Routes}}){{end}}
@@ -269,31 +269,31 @@ Each run signs one fictional user, called a persona, in to the app in a real bro
 | Address | Environment | Build | Adapter | Runs |
 |---|---|---|---|---:|
 {{- range .Scope.Targets}}
-| {{cell .BaseURL}} | {{cell .Environment}} | `{{cell .Build}}` ({{cell .BuildKind}}) | {{cell .Adapter}} | {{cell .Runs}} |
+| {{url .BaseURL}} | {{text .Environment}} | `{{codecell .Build}}` ({{text .BuildKind}}) | {{text .Adapter}} | {{text .Runs}} |
 {{- end}}
 
 | Persona | Role | Device | Dimensions | Runs |
 |---|---|---|---|---:|
 {{- range .Scope.Personas}}
-| {{cell .ID}} | {{cell .Role}} | {{cell (join .Devices)}} | {{if .Dimensions}}{{cell (join .Dimensions)}}{{else}}None recorded{{end}} | {{cell .Runs}} |
+| {{text .ID}} | {{text .Role}} | {{text (join .Devices)}} | {{if .Dimensions}}{{text (join .Dimensions)}}{{else}}None recorded{{end}} | {{text .Runs}} |
 {{- end}}
 
 | Scenario | Runs | Goal met | Partly | Not met | Not recorded |
 |---|---:|---:|---:|---:|---:|
 {{- range .Scope.Scenarios}}
-| {{cell .Title}} | {{cell .Runs}} | {{cell .GoalMet}} | {{cell .GoalPartly}} | {{cell .GoalNotMet}} | {{cell .GoalUnknown}} |
+| {{text .Title}} | {{text .Runs}} | {{text .GoalMet}} | {{text .GoalPartly}} | {{text .GoalNotMet}} | {{text .GoalUnknown}} |
 {{- end}}
 
 | Browser | Version | Runs |
 |---|---|---:|
 {{- range .Scope.Browsers}}
-| {{cell .Name}} | {{cell .Version}} | {{cell .Runs}} |
+| {{text .Name}} | {{text .Version}} | {{text .Runs}} |
 {{- end}}
 
 | Model | Provider | Region | Runs |
 |---|---|---|---:|
 {{- range .Scope.Models}}
-| {{cell .Model}} | {{cell .Kind}} | {{cell .Region}} | {{cell .Runs}} |
+| {{text .Model}} | {{text .Kind}} | {{text .Region}} | {{text .Runs}} |
 {{- end}}
 {{else}}No persona runs were given. This report holds the axe sweep only.
 {{if .Scope.Cost.ModelCalls}}
@@ -304,16 +304,16 @@ Each run signs one fictional user, called a persona, in to the app in a real bro
 {{if .Coverage.Available -}}
 These numbers come from `dummyrun coverage` over the same runs. They say how much the sample can tell you.
 
-- Counted: {{.Coverage.Basis}}
+- Counted: {{text .Coverage.Basis}}
 - Completed runs: {{.Coverage.CompletedRuns}}
 - Distinct problems seen: {{.Coverage.Observed}}
-- Still unfound: {{if .Coverage.UnfoundAtLeast}}at least {{f1 .Coverage.UnfoundAtLeast}} (Chao2 lower bound of {{f1 .Coverage.TotalAtLeast}} in total, {{.Coverage.Form}} form){{else}}not estimable from these runs{{end}}
+- Still unfound: {{if .Coverage.UnfoundAtLeast}}at least {{f1 .Coverage.UnfoundAtLeast}} (Chao2 lower bound of {{f1 .Coverage.TotalAtLeast}} in total, {{text .Coverage.Form}} form){{else}}not estimable from these runs{{end}}
 - Sample coverage: {{if .Coverage.SampleCoverage}}{{f2 .Coverage.SampleCoverage}}{{else}}not estimable{{end}}
 - New problems per extra run: {{if .Coverage.NewPerExtraRun}}{{f2 .Coverage.NewPerExtraRun}}{{else}}not estimable{{end}}
 {{- if .Coverage.RouteUniverse}}
 - Routes visited: {{.Coverage.RoutesVisited}} of {{.Coverage.RouteUniverse}} known routes
 {{- end}}
-- Stopping rule: {{.Coverage.StoppingRule}}
+- Stopping rule: {{text .Coverage.StoppingRule}}
 
 How to read these numbers:
 
@@ -324,25 +324,25 @@ How to read these numbers:
 {{if .Coverage.Warnings}}
 Cautions:
 
-{{range .Coverage.Warnings}}- {{.}}
+{{range .Coverage.Warnings}}- {{text .}}
 {{end}}{{end -}}
 {{else -}}
-Coverage was not computed. {{.Coverage.Unavailable}}
+Coverage was not computed. {{text .Coverage.Unavailable}}
 {{end}}
 ## What this report is not
 
-{{range .Limits}}- {{.}}
+{{range .Limits}}- {{text .}}
 {{end}}
 {{- define "fix"}}
-#### `{{inline .Rule}}`
+#### `{{code .Rule}}`
 
-{{.Fix.Summary}} Usually done by {{.Fix.Owner}}.
+{{text .Fix.Summary}} Usually done by {{text .Fix.Owner}}.
 
-{{range $n, $s := .Fix.Steps}}{{$n | inc}}. {{$s}}
+{{range $n, $s := .Fix.Steps}}{{$n | inc}}. {{text $s}}
 {{end}}{{with .Fix.Example}}
-Before: `{{inline .Before}}`
+Before: `{{code .Before}}`
 
-After: `{{inline .After}}`
+After: `{{code .After}}`
 {{end}}{{if .Fix.Sources}}
-Guidance: {{range $k, $u := .Fix.Sources}}{{if $k}}, {{end}}[{{$u}}]({{$u}}){{end}}
+Guidance: {{range $k, $u := .Fix.Sources}}{{if $k}}, {{end}}[{{text $u}}]({{url $u}}){{end}}
 {{end}}{{end}}

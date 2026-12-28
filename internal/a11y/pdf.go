@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/dummy-run/dummy-run/internal/bidi"
-	"github.com/dummy-run/dummy-run/internal/links"
 	"github.com/dummy-run/dummy-run/internal/pdfua"
 	"github.com/dummy-run/dummy-run/internal/telemetry"
 )
@@ -221,66 +220,10 @@ func ownAddr(addr, host string) bool {
 	return strings.EqualFold(h, strings.Trim(host, "[]")) && (port == "80" || port == "443")
 }
 
-// publicAddrs looks h up and returns its addresses, or an error if any of them is private.
-func publicAddrs(ctx context.Context, h string) ([]net.IPAddr, error) {
-	if ip := net.ParseIP(h); ip != nil {
-		if links.PrivateIP(ip) {
-			return nil, fmt.Errorf("redirects to a private address, %s", h)
-		}
-		return []net.IPAddr{{IP: ip}}, nil
-	}
-	ips, err := pdfLookup(ctx, h)
-	if err != nil {
-		return nil, err
-	}
-	if len(ips) == 0 {
-		return nil, fmt.Errorf("%s has no address", h)
-	}
-	for _, ip := range ips {
-		if links.PrivateIP(ip.IP) {
-			return nil, fmt.Errorf("redirects to a private address, %s", h)
-		}
-	}
-	return ips, nil
-}
-
 // pdfTransport connects to the PDF's own host as usual, and to any other host only at an address that isn't private.
-// The address is looked up once and the connection made to it, so a name can't pass the check and then resolve to a
-// private address when the connection is made. Each checked address is tried in turn, as the standard dialer does.
-// It uses no proxy, since a proxy would make the connection, and resolve the name, in place of this check.
 func pdfTransport(host string) http.RoundTripper {
-	t := http.DefaultTransport.(*http.Transport).Clone()
-	t.Proxy = nil
-	t.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
-		h, port, err := net.SplitHostPort(addr)
-		if err != nil {
-			return nil, err
-		}
-		if ownAddr(addr, host) {
-			return pdfDial(ctx, network, addr)
-		}
-		ips, err := publicAddrs(ctx, h)
-		if err != nil {
-			return nil, err
-		}
-		var last error
-		for _, ip := range ips {
-			conn, err := pdfDial(ctx, network, net.JoinHostPort(ip.IP.String(), port))
-			if err == nil {
-				return conn, nil
-			}
-			last = err
-		}
-		return nil, last
-	}
-	return t
+	return guardedTransport(func(_ context.Context, addr string) bool { return ownAddr(addr, host) })
 }
-
-// pdfLookup resolves a host name for pdfTransport, and pdfDial makes its connections. Tests replace them.
-var (
-	pdfLookup = net.DefaultResolver.LookupIPAddr
-	pdfDial   = (&net.Dialer{}).DialContext
-)
 
 // download fetches a PDF with a plain GET and nothing else, up to maxPDFBytes, and keeps it only when it starts like
 // a PDF.

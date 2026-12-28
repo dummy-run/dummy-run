@@ -3,20 +3,21 @@
 # The build context is a directory that holds the release binaries as <os>/<arch>/dummyrun, for example
 # linux/amd64/dummyrun and linux/arm64/dummyrun. The release workflow and docs/RELEASING.md say how to make it.
 #
-# The browser versions match .github/workflows/engine.yml. The release-check workflow fails when they differ.
+# The browser versions and hashes repeat internal/browsers/versions.json, and a test fails when they differ.
+# bin/browser-pins update changes both.
 
 # debian:trixie-slim, pinned by digest. Dependabot keeps it current.
 FROM debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2 AS browsers
 
 ARG TARGETARCH
-ARG CHROME_FOR_TESTING=155.0.8059.12
-ARG FIREFOX_VERSION=157.0
-ARG CHROME_SHA256_AMD64=a24546e0e6c763bf864861ce50498f38783663e24cd2af2a16798c25dc3a9489
-ARG CHROME_SHA256_ARM64=bf94336ee2e3edb1279da28a74a744958ba10741e5994351610bc19028482b0b
-ARG CHROMEDRIVER_SHA256_AMD64=ff08004e6f813c9a9084639b53f8faf0e99fa37afde7ce1c056090ee7735e138
-ARG CHROMEDRIVER_SHA256_ARM64=511da4ed4025c7e3f213152d9a701adec84b8372d2e8af542ef67f10d44b8794
-ARG FIREFOX_SHA256_AMD64=42f2c62a562316982ef5a796738c57602bf84a984f5c616e80bcff4627f78fff
-ARG FIREFOX_SHA256_ARM64=73fc3d6f6f4d3fcdeee59db90156568af9959405120ad686e535f572995074d0
+ARG CHROME_FOR_TESTING=159.0.8154.112
+ARG FIREFOX_VERSION=162.0.2
+ARG CHROME_SHA256_AMD64=6b10f4a9d82f26bff4c2ad4884f3ff955245de7cd8c9ec0745eee485fdd2f4eb
+ARG CHROME_SHA256_ARM64=e843c235a8544e90d5db31d8113d49b3cffc40e57e3701280791a455c2994b5d
+ARG CHROMEDRIVER_SHA256_AMD64=98c73c3882ea75f7783d6e746ce5e9d03e81132a28c40394e68a52859acd9fa2
+ARG CHROMEDRIVER_SHA256_ARM64=2e8fe68aceaf8dbcb2333ea7340f94e7c1804cbab17cb425b14da5dba5ddf8af
+ARG FIREFOX_SHA256_AMD64=3d49013a713e8b3d17782bfc691fc1990f8a29b95c6548b6916b9c7a15106a31
+ARG FIREFOX_SHA256_ARM64=de62283e2f965c2e25a55d51e65842b96da354445abaa22417a1eceee81d5dac
 # Vale checks plain language with --plain-language. The version matches plain.ValeVersion in internal/plain.
 ARG VALE_VERSION=3.24.0
 ARG VALE_SHA256_AMD64=867534ddb678abca7f214bc4706ead0922bd5252ffe8035fc227013f66c8b214

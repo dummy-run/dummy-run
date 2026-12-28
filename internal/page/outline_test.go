@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dummy-run/dummy-run/internal/egress"
 	"github.com/dummy-run/dummy-run/internal/page"
 )
 
@@ -60,7 +61,7 @@ func openPage(t *testing.T, browser string, width, height, zoom int) *page.Page 
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	p, err := page.Open(ctx, page.Options{Browser: browser, Headless: true, Width: width, Height: height, Zoom: zoom})
+	p, err := page.Open(ctx, page.Options{Browser: browser, Egress: egress.Anything(), Headless: true, Width: width, Height: height, Zoom: zoom})
 	if err != nil {
 		t.Fatalf("open %s: %v", browser, err)
 	}

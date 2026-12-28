@@ -129,7 +129,7 @@ func ScrubError(err error, secrets ...string) error {
 // headers, from the same two parts.
 func Hook(t policy.Target, g *policy.Gate) func(page.Request) page.Decision {
 	return func(req page.Request) page.Decision {
-		if g.Take(req.Method, req.URL) {
+		if !req.Refused && g.Take(req.Method, req.URL) {
 			return page.Decision{}
 		}
 		if v := t.DecideRequest(req.Method, req.URL, policy.KindOf(req.Navigation)); v != policy.Allow {
@@ -148,9 +148,21 @@ func Do(ctx context.Context, p *page.Page, t policy.Target, plan *Plan, g *polic
 	var err error
 	switch plan.Method {
 	case MethodForm:
+		// On a read-only target the browser itself refuses every write, so it is told of the one exception too.
+		method, address := t.SigninRequest()
+		if err = p.Conn().AllowSignin(ctx, method, address); err != nil {
+			err = fmt.Errorf("allow the sign-in request: %w", err)
+			break
+		}
 		g.Open()
 		err = submitForm(ctx, p, t, plan.Creds, g)
 		g.Close()
+		// The exception goes even when the run was cancelled. A browser that kept it can't be used.
+		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		if cerr := p.Conn().EndSignin(cctx); cerr != nil && err == nil {
+			err = fmt.Errorf("take back the sign-in exception: %w", cerr)
+		}
+		cancel()
 	case MethodSession:
 		err = loadSession(ctx, p, t, plan.SessionPath)
 	default:

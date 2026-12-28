@@ -11,7 +11,10 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
+
+	"github.com/dummy-run/dummy-run/internal/childenv"
 )
 
 // LycheeVersion is the lychee release the container image ships and the docs name.
@@ -38,11 +41,12 @@ func Find() (string, error) {
 
 // Outcome kinds.
 const (
-	OK       = "ok"
-	Broken   = "broken"
-	Refused  = "refused"   // the site turned the checker away, such as 403 or 429, so the link may still work
-	TimedOut = "timed out" // no answer in time
-	Skipped  = "skipped"   // lychee left it out, such as a .invalid or private address
+	OK         = "ok"
+	Broken     = "broken"
+	Refused    = "refused"    // the site turned the checker away, such as 403 or 429, so the link may still work
+	TimedOut   = "timed out"  // no answer in time
+	Skipped    = "skipped"    // lychee left it out, such as a .invalid or private address
+	Redirected = "redirected" // it sends the visitor to another address, which hasn't been checked
 )
 
 // Result is what one link did.
@@ -56,6 +60,9 @@ type Result struct {
 
 // refused are status codes that mean the site turned an automated checker away rather than that the page is gone.
 var refused = map[int]bool{401: true, 403: true, 429: true, 999: true}
+
+// redirects are the status codes that send the visitor to another address.
+var redirects = map[int]bool{301: true, 302: true, 303: true, 307: true, 308: true}
 
 // Classify sorts a status into an outcome. A 2xx or 3xx code is fine, 401, 403, 429 and 999 are refused, any other
 // error code is broken, and no code at all is broken unless the error was a timeout.
@@ -75,19 +82,39 @@ func Classify(code int, timedOut bool) string {
 // Check runs lychee once on the URLs and returns a result for each. The user agent is the one the sweep sends.
 // lychee gets no credentials: links that need them are checked from the browser instead. Unless allowPrivate is
 // set, lychee skips loopback, private and link-local addresses, so a page can't use the checker to reach the
-// machine it runs on or the network around it.
+// machine it runs on or the network around it. That check covers the link itself and not where it leads, so lychee
+// doesn't follow a redirect. A link that redirects comes back as Redirected, for the caller to follow.
+//
+// lychee starts in an empty folder of its own with an empty config, so the files it reads settings from, such as
+// lychee.toml and .lycheeignore, never come from the folder the sweep was started in.
 func Check(ctx context.Context, bin string, urls []string, userAgent string, allowPrivate bool) ([]Result, error) {
 	if len(urls) == 0 {
 		return nil, nil
 	}
-	args := []string{"--format", "json", "--no-progress", "--max-concurrency", "8",
-		"--timeout", "20", "--max-retries", "1", "--user-agent", userAgent}
+	// A relative path would be looked up from lychee's own folder.
+	bin, err := filepath.Abs(bin)
+	if err != nil {
+		return nil, fmt.Errorf("links: %w", err)
+	}
+	dir, err := os.MkdirTemp("", "dummyrun-links-")
+	if err != nil {
+		return nil, fmt.Errorf("links: %w", err)
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	config := filepath.Join(dir, "empty.toml")
+	if err := os.WriteFile(config, nil, 0o600); err != nil {
+		return nil, fmt.Errorf("links: %w", err)
+	}
+	args := []string{"--config", config, "--format", "json", "--no-progress", "--max-concurrency", "8",
+		"--timeout", "20", "--max-retries", "1", "--max-redirects", "0", "--user-agent", userAgent}
 	if !allowPrivate {
 		args = append(args, "--exclude-all-private")
 	}
 	args = append(args, "-")
 	var out, stderr bytes.Buffer
 	cmd := exec.CommandContext(ctx, bin, args...) //nolint:gosec // lychee is the program the user chose // nosemgrep: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command -- the path comes from DUMMYRUN_LYCHEE or PATH, never from a page
+	cmd.Dir = dir
+	cmd.Env = childenv.Clean()
 	cmd.Stdin = strings.NewReader(strings.Join(urls, "\n") + "\n")
 	cmd.Stdout, cmd.Stderr = &out, &stderr
 	// lychee exits 2 when it found broken links, which is a result, not a failure.
@@ -121,7 +148,11 @@ func parse(b []byte, urls []string) ([]Result, error) {
 	got := map[string]Result{}
 	for _, es := range r.ErrorMap {
 		for _, e := range es {
-			got[e.URL] = Result{URL: e.URL, Outcome: Classify(e.Status.Code, false), Code: e.Status.Code, Text: firstLine(e.Status.Text)}
+			res := Result{URL: e.URL, Outcome: Classify(e.Status.Code, false), Code: e.Status.Code, Text: firstLine(e.Status.Text)}
+			if redirects[e.Status.Code] {
+				res.Outcome = Redirected
+			}
+			got[e.URL] = res
 		}
 	}
 	for _, es := range r.TimeoutMap {

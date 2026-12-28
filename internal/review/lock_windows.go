@@ -4,9 +4,10 @@ package review
 
 import (
 	"os"
-	"path/filepath"
 	"syscall"
 	"unsafe"
+
+	"github.com/dummy-run/dummy-run/internal/safefile"
 )
 
 var (
@@ -22,7 +23,7 @@ const lockExclusive = 2
 // Windows cannot lock a folder, so the lock file stays in the folder. Two reviewers who edit
 // records in that folder take turns, and the returned function releases the lock.
 func lockDir(dir string) (func(), error) {
-	f, err := os.OpenFile(filepath.Join(dir, ".review.lock"), os.O_CREATE|os.O_RDWR, 0o600) //nolint:gosec // the folder of a record the user named
+	f, err := safefile.Open(dir, ".review.lock", os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return nil, err
 	}

@@ -35,17 +35,10 @@ func match(t *testing.T, text, pattern string) string {
 	return m[1]
 }
 
-// TestPinsMatchWorkflowAndDockerfile keeps versions.json, the engine workflow and the Dockerfile on the same browsers.
-func TestPinsMatchWorkflowAndDockerfile(t *testing.T) {
+// TestPinsMatchDockerfile keeps versions.json and the Dockerfile on the same browsers.
+func TestPinsMatchDockerfile(t *testing.T) {
 	p := Pins()
-	wf := repoFile(t, ".github/workflows/engine.yml")
 	df := repoFile(t, "docker/Dockerfile")
-	if got := match(t, wf, `(?m)^  CHROME_FOR_TESTING: *(\S+)`); got != p.ChromeForTesting {
-		t.Errorf("engine.yml pins Chrome %s, versions.json %s", got, p.ChromeForTesting)
-	}
-	if got := match(t, wf, `(?m)^  FIREFOX_VERSION: *"?([^"\s]+)"?`); got != p.Firefox {
-		t.Errorf("engine.yml pins Firefox %s, versions.json %s", got, p.Firefox)
-	}
 	if got := match(t, df, `(?m)^ARG CHROME_FOR_TESTING=(\S+)`); got != p.ChromeForTesting {
 		t.Errorf("Dockerfile pins Chrome %s, versions.json %s", got, p.ChromeForTesting)
 	}
@@ -62,6 +55,29 @@ func TestPinsMatchWorkflowAndDockerfile(t *testing.T) {
 	} {
 		if got := match(t, df, `(?m)^ARG `+arg+`=(\S+)`); got != want {
 			t.Errorf("Dockerfile %s is %s, versions.json has %s", arg, got, want)
+		}
+	}
+}
+
+// TestWorkflowsReadThePins fails when a workflow names a browser version of its own. bin/browser-pins can't update
+// one there, since the token of the workflow that runs it may not change workflow files. The two variables that used to
+// hold the versions are refused by name: one that nothing sets is empty, and setup-firefox then installs the latest.
+func TestWorkflowsReadThePins(t *testing.T) {
+	files, err := filepath.Glob(filepath.Join("..", "..", ".github", "workflows", "*.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) == 0 {
+		t.Skip("not running inside the repository")
+	}
+	own := regexp.MustCompile(`CHROME_FOR_TESTING|FIREFOX_VERSION|firefox-version: *"?\d|chrome-for-testing-public`)
+	for _, f := range files {
+		data, err := os.ReadFile(f) //nolint:gosec // a path this test just listed
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m := own.FindString(string(data)); m != "" {
+			t.Errorf("%s has %q; read the version from internal/browsers/versions.json", filepath.Base(f), m)
 		}
 	}
 }

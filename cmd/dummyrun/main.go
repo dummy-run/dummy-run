@@ -26,15 +26,20 @@ import (
 	"github.com/dummy-run/dummy-run/internal/access"
 	"github.com/dummy-run/dummy-run/internal/bidi"
 	"github.com/dummy-run/dummy-run/internal/cast"
+	"github.com/dummy-run/dummy-run/internal/childenv"
 	"github.com/dummy-run/dummy-run/internal/identity"
 	"github.com/dummy-run/dummy-run/internal/policy"
 	"github.com/dummy-run/dummy-run/internal/provider"
 	"github.com/dummy-run/dummy-run/internal/record"
 	"github.com/dummy-run/dummy-run/internal/runner"
 	"github.com/dummy-run/dummy-run/internal/telemetry"
+	"github.com/dummy-run/dummy-run/internal/termtext"
 )
 
 func main() {
+	// The browsers get no secrets from us, and this keeps them from looking. A sandbox may refuse the call, and the
+	// run is still worth having then.
+	_ = childenv.HideOwn()
 	code := run(os.Args[1:])
 	// A path that skipped its own cleanup must still leave no browser running.
 	bidi.CloseAll()
@@ -201,7 +206,7 @@ func runCmd(args []string) int {
 	target.Identify = target.Identify || *identify
 	target.RespectRobots = target.RespectRobots || *respect
 	if target.Auth, err = preview.auth(target.Auth); err != nil {
-		fmt.Fprintln(os.Stderr, "dummyrun run:", err)
+		termtext.Fprintln(os.Stderr, "dummyrun run:", err)
 		return 2
 	}
 	if err := target.Validate(); err != nil {
@@ -248,7 +253,7 @@ func runCmd(args []string) int {
 	}
 	res, err := runner.Run(ctx, cfg)
 	if errors.Is(err, runner.ErrRobotsDisallow) {
-		fmt.Fprintf(os.Stderr, "dummyrun: %v; the run was recorded as blocked at %s\n", err, res.Path)
+		termtext.Fprintf(os.Stderr, "dummyrun: %v; the run was recorded as blocked at %s\n", err, res.Path)
 		return exitRobots
 	}
 	if err != nil {
@@ -343,6 +348,6 @@ func fail(err error) int {
 		fmt.Fprintln(os.Stderr, "dummyrun: interrupted")
 		return 130
 	}
-	fmt.Fprintln(os.Stderr, "dummyrun:", err)
+	termtext.Fprintln(os.Stderr, "dummyrun:", err)
 	return 1
 }

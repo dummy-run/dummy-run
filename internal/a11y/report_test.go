@@ -22,7 +22,7 @@ func TestSummaryListsOtherCheckErrors(t *testing.T) {
 	out := b.String()
 	for _, want := range []string{
 		"PLAIN https://example.com/a (chrome/desktop/light): vale not found",
-		"HTML https://example.com/a (chrome/desktop/light): vnu[2K failed",
+		"HTML https://example.com/a (chrome/desktop/light): vnu [2K failed",
 		"LIGHTHOUSE https://example.com/a (chrome/desktop/light): needs Chrome",
 		"LIGHTHOUSE MATCH https://example.com/a (chrome/desktop/light): needs Chrome",
 		"CONSENT https://example.com/a (chrome/desktop/light): timed out",

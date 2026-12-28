@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/dummy-run/dummy-run/internal/record"
+	"github.com/dummy-run/dummy-run/internal/termtext"
 )
 
 // Summary counts what a session did.
@@ -55,7 +56,7 @@ func (s *Session) Run(set *Set) (Summary, error) {
 
 // ask prints a prompt and returns the trimmed answer. ok is false at end of input.
 func (s *Session) ask(prompt string) (string, bool) {
-	fmt.Fprint(s.Out, prompt)
+	fmt.Fprint(s.Out, termtext.Line(prompt))
 	line, err := s.In.ReadString('\n')
 	if err != nil && line == "" {
 		fmt.Fprintln(s.Out)
@@ -101,7 +102,7 @@ func (s *Session) decide(g *Group, sum *Summary) error {
 				sum.Quit = true
 				return nil
 			}
-			edit.Severity, edit.Title = sev, clean(title)
+			edit.Severity, edit.Title = sev, termtext.Line(title)
 			fmt.Fprintln(s.Out, "The edit is applied with your next confirm or reject.")
 		case "s", "skip":
 			sum.Skipped++

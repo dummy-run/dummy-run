@@ -49,7 +49,7 @@ API key and point it at your site. Every release is signed, so you can check wha
    ```
 
    A first-time visitor plays through your page for a few minutes. It reads and clicks in read-only mode: the
-   browser blocks every request that could change data and every request to another host. You get the findings
+   browser blocks form posts and other writes, and doesn't open pages from any other site. You get the findings
    in your terminal. You also get the visitor's own report, a screenshot of every step and the run record, each
    with its path.
 
@@ -66,6 +66,8 @@ Azure OpenAI, Gemini, Bedrock and local models all work too. [PROVIDERS.md](PROV
 macOS that is `~/Library/Caches/dummyrun/browsers`, on Linux `~/.cache/dummyrun/browsers`. Dummy Run finds it
 there by itself. Each download is checked against a hash that ships inside `dummyrun`, and a file that
 doesn't match is not unpacked.
+
+The pinned versions are Chrome for Testing 159.0.8154.112 and Firefox 162.0.2, chosen on 2026-12-28.
 
 | Command | What it does |
 |---|---|

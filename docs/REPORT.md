@@ -130,7 +130,9 @@ its evidence at a cited step, so a claim with nothing to show stays in the run r
 shows the element and the page it found. A record from before `evidence_step` existed has no such check behind
 its findings, and the report shows them as the persona reported them. The steps leave out sign-in for a
 signed-out visitor and the notes about requests the test itself blocked. Screenshots are embedded when the
-files sit next to the record. If one is missing, the report names it and still builds.
+files sit next to the record. If one is missing, the report names it and still builds. A screenshot has to be an
+ordinary picture file inside the run folder. A link, or a file that isn't a PNG, JPEG, GIF or WebP picture, is left
+out as if it were missing, so a run folder someone sends you can't put another of your files in your report.
 
 A finding with a `pending` verdict hasn't been reviewed, so nobody has checked the model's claim against the
 evidence. The HTML marks it with a dashed badge and the words "Not reviewed". Read those findings as leads.
@@ -263,7 +265,7 @@ A sample can miss a problem that's still there, so check a fixed problem before 
 
 | Format | Use |
 |---|---|
-| `md` | The same report in Markdown, for a pull request or a wiki. Screenshots are links to the files |
+| `md` | The same report in Markdown, for a pull request or a wiki. It names each screenshot's file and doesn't show the picture. Text from pages and models is escaped, so it can't add a link, a picture or HTML of its own |
 | `json` | The full data, described by [schema/report.schema.json](../schema/report.schema.json). It's what `--baseline` reads |
 | `sarif` | SARIF 2.1.0 for tools that read it. Each problem and each failing axe element is a result. The location is a page address rather than a file in your repository, so GitHub code scanning can't place a result on a source file |
 | `junit` | JUnit XML for a CI job. Blocker, major and minor problems and failing axe rules are failures. Info problems are skipped |

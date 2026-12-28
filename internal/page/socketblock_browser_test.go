@@ -14,6 +14,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/dummy-run/dummy-run/internal/egress"
 	"github.com/dummy-run/dummy-run/internal/page"
 )
 
@@ -108,7 +109,7 @@ func TestSocketEventsAreDropped(t *testing.T) {
 
 			ctx := context.Background()
 			octx, cancel := context.WithTimeout(ctx, 90*time.Second)
-			p, err := page.Open(octx, page.Options{Browser: browser, Headless: true, Width: 1200, Height: 800,
+			p, err := page.Open(octx, page.Options{Browser: browser, Egress: egress.Anything(), Headless: true, Width: 1200, Height: 800,
 				Hosts: []string{"127.0.0.1"}, BlockSocketEvents: []string{"message:feedback", "feedback:*"}})
 			cancel()
 			if err != nil {

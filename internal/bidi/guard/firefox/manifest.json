@@ -1,0 +1,9 @@
+{
+  "manifest_version": 2,
+  "name": "Dummy Run guard",
+  "description": "Refuses the requests a Dummy Run target does not allow.",
+  "version": "1.0",
+  "browser_specific_settings": { "gecko": { "id": "guard@dummyrun.invalid" } },
+  "permissions": ["webRequest", "webRequestBlocking", "<all_urls>"],
+  "background": { "scripts": ["config.js", "guard.js"] }
+}

@@ -130,12 +130,7 @@ func linkCheck(ctx context.Context, conn *bidi.Conn, cx string, cfg Config, res 
 	}
 	viaLychee, viaBrowser, allowPrivate := plan.lychee, plan.browser, plan.allowPrivate
 	if len(viaLychee) > 0 {
-		bin, err := links.Find()
-		if err != nil {
-			res.LinksError = err.Error()
-			return
-		}
-		got, err := links.Check(lctx, bin, viaLychee, telemetry.RequestUserAgent(cfg.Identify), allowPrivate)
+		got, err := lycheeCheck(lctx, cfg, rep, viaLychee, allowPrivate)
 		if err != nil {
 			res.LinksError = firstLine(err.Error())
 			return
@@ -203,6 +198,28 @@ func linkCheck(ctx context.Context, conn *bidi.Conn, cx string, cfg Config, res 
 	if len(f.Nodes) > 0 {
 		res.Advice = append(res.Advice, f)
 	}
+}
+
+// lycheeCheck checks urls with lychee, then follows the ones that redirect.
+func lycheeCheck(ctx context.Context, cfg Config, rep *Report, urls []string, allowPrivate bool) ([]links.Result, error) {
+	bin, err := links.Find()
+	if err != nil {
+		return nil, err
+	}
+	got, err := links.Check(ctx, bin, urls, telemetry.RequestUserAgent(cfg.Identify), allowPrivate)
+	if err != nil {
+		return nil, err
+	}
+	var redirected []string
+	kept := make([]links.Result, 0, len(got))
+	for _, r := range got {
+		if r.Outcome == links.Redirected {
+			redirected = append(redirected, r.URL)
+		} else {
+			kept = append(kept, r)
+		}
+	}
+	return append(kept, followRedirects(ctx, cfg, rep, redirected, allowPrivate)...), nil
 }
 
 // cssString quotes s as a CSS string. Backslashes and double quotes are escaped, and so is any control character,
