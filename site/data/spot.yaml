@@ -22,10 +22,10 @@
   job: Ivy has a sore shoulder and wants the 1:30pm visit. She needs large text to read her phone.
   image: clinic
   phone: true
-  size: [390, 500]
+  size: [390, 612]
   after: clinic-ivy
   after_alt: The same page on Ivy&rsquo;s phone. The text is twice the size, and the help bar sits where the Confirm booking button should be.
-  box: [1.6, 68.4, 96.8, 30.4]
+  box: [1.6, 74.2, 96.8, 24.8]
   alt: A phone showing a booking page. The 1:30pm visit is chosen, with a Confirm booking button below and a help bar along the bottom.
   answer: Ivy can&rsquo;t tap Confirm booking
   told: This is the same page on her phone. The help bar grows with the text until it covers the button, and scrolling doesn&rsquo;t clear it. She only got past it with a keyboard, and most phones don&rsquo;t have one.

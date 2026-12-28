@@ -265,7 +265,7 @@ h1, h2, h3, h4, .u-display, .u-display-sm, .u-title, .u-title-sm, .u-subtitle { 
 .spot-case:has(details[open]) .spot-after { display: block !important; }
 .spot-case:has(.spot-after):has(details[open]) .spot-before { display: none; }
 .spot-shop .spot-mark { left: 62.4%; top: 73.2%; width: 33.1%; height: 11.8%; }
-.spot-clinic .spot-mark { left: 1.6%; top: 68.4%; width: 96.8%; height: 30.4%; }
+.spot-clinic .spot-mark { left: 1.6%; top: 74.2%; width: 96.8%; height: 24.8%; }
 .spot-rescue .spot-mark { left: 55%; top: 84.9%; width: 21.4%; height: 7.4%; }
 .spot-team .spot-mark { left: 2.6%; top: 5.5%; width: 91.8%; height: 18.3%; }
 @media (max-width: 40em) {
