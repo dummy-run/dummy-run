@@ -86,6 +86,7 @@ func (r Rules) Chrome() []ChromeRule {
 	allow(r.Writes, ChromeCondition{RequestMethods: chromeWrites, ResourceTypes: chromeTypes}, "http", "https")
 	allow(r.Sockets, ChromeCondition{ResourceTypes: []string{"websocket"}}, "ws", "wss")
 	// The guard's own, to an address only the proxy answers for.
+	// nosemgrep: javascript.lang.security.detect-insecure-websocket.detect-insecure-websocket -- it goes no further than the proxy on this machine
 	add(chromeAllow, "allow", ChromeCondition{URLFilter: "|ws://" + guardHost + "/", ResourceTypes: []string{"websocket"}}, "")
 	if !r.Pages.Any {
 		add(chromeDefault, "block", ChromeCondition{ResourceTypes: []string{"main_frame"}}, "")

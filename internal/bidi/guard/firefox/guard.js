@@ -10,6 +10,7 @@
 const everything = { urls: ["<all_urls>"] };
 const reads = new Set(["GET", "HEAD", "OPTIONS"]);
 const named = new Set([...reads, "POST", "PUT", "PATCH", "DELETE", "CONNECT"]);
+// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- the engine writes these from escaped paths
 const refuse = (cfg.rules.refuse || []).map((p) => ({ ...p, regexp: new RegExp(p.regexp, "i") }));
 const ports = { "http:": "80", "ws:": "80", "https:": "443", "wss:": "443" };
 

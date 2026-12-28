@@ -592,6 +592,7 @@ func (p *Proxy) inspect(r *bufio.Reader, host, port string, socket bool) (first 
 	if err != nil || req.Method != http.MethodGet || !strings.EqualFold(req.Header.Get("Upgrade"), "websocket") {
 		return nil, notWeb, errNotAllowed
 	}
+	// nosemgrep: javascript.lang.security.detect-insecure-websocket.detect-insecure-websocket -- the address of a page's own WebSocket, to check
 	ws := "ws://" + net.JoinHostPort(host, port) + req.URL.RequestURI()
 	if why := p.cfg.Request(http.MethodGet, ws); why != "" {
 		return nil, why, errNotAllowed
