@@ -11,6 +11,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The pricing page says how many pages and personas each plan covers. The audit page now describes an audit as it's done: personas try the journeys you choose, and a person checks every finding. The free scan page has one sign-up form instead of two.
 - Pricing is in the site's menu, and the main button is Get started. The footer has fewer links.
 
+### Fixed
+- Buttons and links on the site's dark panels show a clear outline when you reach them with the keyboard. In the light theme the outline was the same colour as the panel.
+
 ## [0.2.0] - 2026-12-28
 
 ### Security

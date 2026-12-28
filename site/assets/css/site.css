@@ -1027,7 +1027,8 @@ td code, th code { white-space: nowrap; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 .btn-on-stage { color: var(--stage-ink); border-color: var(--stage-muted); }
 .btn-on-stage:hover { color: var(--stage-ink); background: var(--stage-rule); border-color: var(--stage-ink); }
-.stage .btn-on-stage:focus-visible { outline-color: var(--stage-ink); }
+/* The panel is dark in both themes, so the page's own focus colours vanish on it. */
+.stage a:focus-visible, .stage button:focus-visible, .terminal a:focus-visible { outline-color: var(--stage-ink); }
 
 /* Pricing */
 .pricing { padding: 2rem 0 var(--space-section); }
