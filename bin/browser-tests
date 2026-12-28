@@ -9,7 +9,7 @@
 # shows. The benchmark has its own command, and is left out.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-: "${DUMMYRUN_BROWSERS:?set it to chrome, firefox or both}"
+: "${DUMMYRUN_BROWSERS:?set it to chrome, firefox or chrome,firefox}"
 part=${1:?name a part: a11y-1, a11y-2, a11y-3, runner, rest or all}
 
 run=.
@@ -23,13 +23,15 @@ case $part in
   runner) packages=(./internal/runner) ;;
   rest | all)
     packages=()
+    # Found first, so that a file that can't be read stops the run instead of dropping its package.
+    found=$(grep -rl --include='*_test.go' 'DUMMYRUN_BROWSERS' internal cmd)
     while read -r dir; do
       case $dir in
         internal/benchmark) continue ;;
         internal/a11y | internal/runner) [ "$part" = all ] || continue ;;
       esac
       packages+=("./$dir")
-    done < <(grep -rl --include='*_test.go' 'DUMMYRUN_BROWSERS' internal cmd | xargs -n1 dirname | sort -u)
+    done <<<"$(xargs -n1 dirname <<<"$found" | sort -u)"
     ;;
   *) echo "unknown part: $part" >&2; exit 2 ;;
 esac
@@ -42,5 +44,11 @@ go test -p 1 -count=1 -v -timeout 20m -run "$run" "${packages[@]}" >"$log" 2>&1 
 grep -E '^(ok|FAIL|panic:)|^ *--- FAIL' "$log" || true
 if [ "$status" -ne 0 ]; then cat "$log"; fi
 echo "Passed: $(grep -c '^--- PASS' "$log" || true). Skipped:"
-grep -A1 -E '^ *--- SKIP' "$log" | grep -v '^--$' || echo "  none"
+# A test prints its reason before the line that says it was skipped, and a parent's line can come in between.
+awk '
+  /^=== (RUN|CONT|NAME)/ { test = $3 }
+  /^ +[A-Za-z0-9_]+\.go:[0-9]+: / { sub(/^ +/, ""); reason[test] = $0 }
+  /^ *--- SKIP: / { print "  " $3 ": " ($3 in reason ? reason[$3] : "no reason given"); n++ }
+  END { if (!n) print "  none" }
+' "$log"
 exit "$status"
