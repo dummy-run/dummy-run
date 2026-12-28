@@ -6,6 +6,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- When a model answers that its tools need the Responses API, the error for `azure` and `openai-compatible` now ends with the flag to set, `--openai-api responses`, and its `DUMMYRUN_OPENAI_API` form for the MCP server. Before, it only repeated the vendor's "use /v1/responses" (code: `internal/provider/responses.go`).
 - The run report lists each request the run's own rules stopped once, with its steps, in a section of its own. Before, a blocked analytics script was repeated under the site's problems at every step (code: `internal/runner/runner.go`).
 - Report finding cards show who it affects, where it is (the element and the page), the quoted words, how to fix it and the WCAG criterion by name. Steps name the control ("Click the \"Read more\" link") instead of `@17`, leave out sign-in for a signed-out visitor and leave out requests the test blocked. Who hit it uses the persona's name, such as Alex. Unverified and downgraded notes are not shown as things that worked (code: `internal/report/`).
 - `internal/report` has a test for how a report's scope words each persona's device and dimensions and counts each run outcome, so a setting at its default, such as text at 100 percent, stays unnamed.
