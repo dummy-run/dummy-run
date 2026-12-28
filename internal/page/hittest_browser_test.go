@@ -112,3 +112,59 @@ func TestClickHitsWhatIsOnTop(t *testing.T) {
 		})
 	}
 }
+
+// wrappedLinkPage has links that wrap onto a second line. The middle of the box around both lines falls in the gap
+// between them, where there is no link. A bar covers the first line of the second link.
+const wrappedLinkPage = `<!doctype html><html lang="en"><title>Wrapped links</title>
+<style>
+  body { margin: 0; font: 16px/60px sans-serif; }
+  nav { position: absolute; left: 20px; width: 200px; }
+  .bar { position: absolute; top: 300px; left: 0; width: 400px; height: 60px; background: #eee; }
+  .all { position: absolute; top: 500px; left: 0; width: 400px; height: 120px; background: #eee; }
+</style>
+<nav style="top:0"><a href="#amounts">How much for one, two or four people</a></nav>
+<nav style="top:300px"><a href="#second">Where to keep it all in a small flat</a></nav>
+<nav style="top:500px"><a href="#never">What to do if the water goes off</a></nav>
+<div class="bar">Notice</div><div class="all">Cookie choices</div>
+</html>`
+
+// TestClickOnALinkThatWraps checks that a click lands on one of a wrapped link's lines, and never between them.
+func TestClickOnALinkThatWraps(t *testing.T) {
+	v := os.Getenv("DUMMYRUN_BROWSERS")
+	if v == "" {
+		t.Skip("set DUMMYRUN_BROWSERS=chrome,firefox to run the browser tests")
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = io.WriteString(w, wrappedLinkPage)
+	}))
+	t.Cleanup(srv.Close)
+	for _, browser := range strings.Split(v, ",") {
+		t.Run(browser, func(t *testing.T) {
+			ctx := context.Background()
+			octx, cancel := context.WithTimeout(ctx, 90*time.Second)
+			p, err := page.Open(octx, page.Options{Browser: browser, Headless: true, Width: 1000, Height: 800,
+				Hosts: []string{"127.0.0.1"}})
+			cancel()
+			if err != nil {
+				t.Fatalf("open %s: %v", browser, err)
+			}
+			t.Cleanup(p.Close)
+			if o := p.Visit(ctx, srv.URL+"/"); o.Error != "" {
+				t.Fatalf("visit: %s", o.Error)
+			}
+			for _, c := range []struct{ link, hash, why string }{
+				{"How much for one, two or four people", "#amounts", "a link on two lines"},
+				{"Where to keep it all in a small flat", "#second", "a link whose first line is covered"},
+			} {
+				if o := p.Click(ctx, c.link); o.Error != "" || !strings.HasSuffix(o.URL, c.hash) {
+					t.Errorf("%s: error %q, went to %q, want %s", c.why, o.Error, o.URL, c.hash)
+				}
+			}
+			o := p.Click(ctx, "What to do if the water goes off")
+			if !strings.Contains(o.Error, "covered") || !strings.Contains(o.Error, "cookie choices") || strings.HasSuffix(o.URL, "#never") {
+				t.Errorf("a link covered on both lines: error %q at %q, want it refused and the cover named", o.Error, o.URL)
+			}
+		})
+	}
+}

@@ -874,7 +874,8 @@ type element struct {
 }
 
 // resolve finds the target, marks it data-dummyrun-target for the scripts that
-// follow, scrolls it into view and returns its centre.
+// follow, scrolls it into view and returns the point to click: its centre, or
+// the centre of one of its lines when it wraps.
 func (p *Page) resolve(ctx context.Context, target, kind string) (element, error) {
 	var res struct {
 		Error string  `json:"error"`
@@ -900,9 +901,14 @@ const resolveJS = `(target, kind) => {
   const name = (el) => squash(el.getAttribute("aria-label") || el.labels?.[0]?.innerText || el.placeholder || el.innerText || el.value || el.title || "");
   // What a person's pointer would hit at the element's centre: the element itself, something inside it, or a
   // label for it all count as the element (#180). Anything else is on top of it.
-  const centre = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
-  const hits = (el) => {
-    const [x, y] = centre(el);
+  const middle = (r) => [r.left + r.width / 2, r.top + r.height / 2];
+  // The points to try, best first. A link that wraps has a box for each line, and the middle of the box around them
+  // all can fall between the lines, where there is no link.
+  const points = (el) => {
+    const lines = [...el.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+    return (lines.length > 1 ? lines : []).concat(el.getBoundingClientRect()).map(middle);
+  };
+  const hitsAt = (el, [x, y]) => {
     if (x < 0 || x >= innerWidth || y < 0 || y >= innerHeight) return false;
     let top = document.elementFromPoint(x, y);
     while (top && top.shadowRoot && top !== el) { const inner = top.shadowRoot.elementFromPoint(x, y); if (!inner || inner === top) break; top = inner; }
@@ -912,6 +918,7 @@ const resolveJS = `(target, kind) => {
     if (label && (label.control === el || label.contains(el))) return true;
     return false;
   };
+  const hits = (el) => points(el).some((p) => hitsAt(el, p));
   // A styled checkbox, radio, file, range or colour input, or a select, often hides the real control under a
   // visible stand-in drawn in its own wrapper. What covers it counts as the control when it sits in that
   // wrapper (up to two levels up, never a whole main, form or dialog); anything else on top, such as a fixed bar,
@@ -961,9 +968,7 @@ const resolveJS = `(target, kind) => {
   }
   el.setAttribute("data-dummyrun-target", "1");
   el.scrollIntoView({ block: "center", inline: "nearest" });
-  const r = el.getBoundingClientRect();
-  const x = r.left + r.width / 2;
-  const y = r.top + r.height / 2;
+  const [x, y] = points(el).find((p) => hitsAt(el, p)) || points(el)[0];
   if (x < 0 || x >= innerWidth || y < 0 || y >= innerHeight) {
     return { error: "the control " + JSON.stringify(name(el) || target) + " is off screen, probably inside a closed menu or drawer; open that first" };
   }
