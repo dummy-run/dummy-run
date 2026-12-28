@@ -11,7 +11,7 @@ page live in `content/`.
 | Part | Where it lives |
 |---|---|
 | Top-level pages | `content/how-it-works.md`, `content/start.md` and `content/personas.md`. The header and footer link to them by path |
-| Audience pages | `content/for/`. A page sets `role`, `icon`, `lead_short` and `weight`. The index builds its cards from those |
+| Audience pages | `content/for/`. A page sets `role`, `icon`, `lead` and `weight`. The index builds its cards from those |
 | Example run on the home page | `static/home/` holds one screenshot from a real run on Inkwell, and two smaller pieces of it for phones. The two amber outlines in `site.css` (`.spot`) are placed as shares of the picture, so measure them again if the picture changes |
 | Reference pages | `content/docs/`, and the adapter in `content/docs/_content.gotmpl` for pages rendered from the repository's Markdown. A page joins a group in `hugo.toml` with `group` |
 | Next step | Set `next` in the front matter with `title`, `text`, `label` and `href`. Use `repo` for a path in the repository. A reference page without one points at the page after it. Any other page without one shows none, so give every new page one |
