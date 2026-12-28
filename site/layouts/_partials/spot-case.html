@@ -1,0 +1,23 @@
+{{- /* One example from data/spot.yaml: a page that looks fine, and what a visitor ran into. The answer is a
+       details element, so it works from the keyboard and without JavaScript. */ -}}
+{{- $c := .case -}}
+{{- $box := printf "spot-%s" $c.id -}}
+<div class="spot-case{{ if $c.phone }} is-phone{{ end }}" id="{{ .prefix }}{{ $c.id }}">
+  <div class="spot-shot {{ $box }}">
+    <picture class="spot-before">
+      {{- with $c.narrow }}<source media="(max-width: 40em)" srcset="/spot/{{ $c.image }}-narrow.webp" width="{{ index . 0 }}" height="{{ index . 1 }}">{{ end }}
+      <img src="/spot/{{ $c.image }}.webp" width="{{ index $c.size 0 }}" height="{{ index $c.size 1 }}" decoding="async"{{ if .lazy }} loading="lazy"{{ end }} alt="{{ $c.alt | safeHTML | htmlUnescape }}">
+    </picture>
+    {{- with $c.after }}<img class="spot-after" src="/spot/{{ . }}.webp" width="{{ index $c.size 0 }}" height="{{ index $c.size 1 }}" decoding="async" loading="lazy" alt="{{ $c.after_alt | htmlUnescape }}">{{ end }}
+    <span class="spot-mark" aria-hidden="true"></span>
+  </div>
+  <div class="spot-text">
+    <p class="spot-job">{{ $c.job | safeHTML }}</p>
+    <details class="spot-answer">
+      <summary>Show me what {{ $c.who }} found</summary>
+      <h3>{{ $c.answer | safeHTML }}</h3>
+      <p>{{ $c.told | safeHTML }}</p>
+      <p class="spot-cost">{{ $c.cost | safeHTML }}</p>
+    </details>
+  </div>
+</div>

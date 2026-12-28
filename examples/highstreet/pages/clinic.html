@@ -1,0 +1,4 @@
+<!doctype html><html lang="en-GB"><head><title>Book a visit, Larkfield Physio</title>{{template "clinic-head" .}}</head>
+<body><header>Larkfield Physio</header><main><h1>Book your visit</h1>
+<div class="with"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="26" fill="#c9d2f3"/><circle cx="26" cy="20" r="9" fill="#8d5a3c"/><path d="M9 45c3-11 10-14 17-14s14 3 17 14a26 26 0 0 1-34 0z" fill="#2b3f9e"/></svg><p>First visit with Nadia, 40 minutes, £48</p></div>
+<form action="/clinic/book" method="post"><fieldset><legend>Times on Thursday 14 January</legend><div class="slots">{{range .Slots}}<label><input type="radio" name="slot" value="{{.}}" required>{{.}}</label>{{end}}</div></fieldset><button>Confirm booking</button></form></main>{{template "clinic-help"}}</body></html>

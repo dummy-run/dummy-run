@@ -13,6 +13,12 @@ next:
   href: /docs/licensing/
 ---
 
+## Can you spot what's wrong?
+
+{{< spot "shop" >}}
+
+That was a real run on a made-up site, with a problem we planted. [See the other three](/#proof-heading).
+
 ## One cast, every client
 
 {{< graphic name="persona-card" who="lin-contributor" >}}

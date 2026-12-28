@@ -13,6 +13,12 @@ next:
   href: /docs/architecture/
 ---
 
+## Can you spot what's wrong?
+
+{{< spot "team" >}}
+
+That was a real run on a made-up site, with a problem we planted. [See the other three](/#proof-heading).
+
 ## What goes where {#answers}
 
 These answers are for runs you do yourself. [When we run it for you](#hosted), a few of them change.

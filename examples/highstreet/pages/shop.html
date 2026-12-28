@@ -1,0 +1,3 @@
+<!doctype html><html lang="en-GB"><head><title>Moss &amp; Kettle, loose leaf tea</title>{{template "shop-head"}}</head>
+<body>{{template "shop-bar"}}<main><h1>Loose leaf tea, posted to your door</h1>
+<ul class="teas">{{range .Teas}}<li><div class="tin {{.ID}}">{{template "tin"}}</div><h2>{{.Name}}</h2><p>{{.Note}} {{.Pounds}}</p><a class="buy" href="/shop/checkout?tea={{.ID}}">Buy {{.Name}}</a></li>{{end}}</ul></main></body></html>

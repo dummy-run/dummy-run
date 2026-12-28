@@ -13,6 +13,12 @@ next:
   href: /how-it-works/
 ---
 
+## Can you spot what's wrong?
+
+{{< spot "rescue" >}}
+
+That was a real run on a made-up site, with a problem we planted. [See the other three](/#proof-heading).
+
 ## One report, with the evidence
 
 {{< graphic name="board" >}}

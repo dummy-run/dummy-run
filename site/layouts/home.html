@@ -14,41 +14,32 @@
 <section class="proof" aria-labelledby="proof-heading">
   <div class="frame">
     <span class="frame-inner"></span>
-    <h2 id="proof-heading" class="u-title">Vik is only allowed to read. He just changed Sam&rsquo;s draft.</h2>
-    <div class="proof-shot">
-      <img src="/home/vik-saved.webp" width="1400" height="440" decoding="async" alt="A draft called Spring reading list, by Sam. The app says Vik is signed in as a viewer, and a green message says the draft was saved.">
-      <span class="spot spot-who" aria-hidden="true"></span>
-      <span class="spot spot-saved" aria-hidden="true"></span>
+    <h2 id="proof-heading" class="u-title">This page looks fine. Can you spot what&rsquo;s wrong?</h2>
+    <div class="spots">
+      <fieldset class="spot-tabs">
+        <legend>Pick a site</legend>
+        {{- range $i, $c := hugo.Data.spot }}
+        <label class="spot-tab"><input type="radio" name="spot" value="{{ $c.id }}"{{ if not $i }} checked{{ end }}>{{ $c.tab }}</label>
+        {{- end }}
+      </fieldset>
+      {{- range $i, $c := hugo.Data.spot }}
+      {{ partial "spot-case.html" (dict "case" $c "prefix" "case-" "lazy" (ne $i 0)) }}
+      {{- end }}
     </div>
-    <div class="proof-crops">
-      <img src="/home/vik-role.webp" width="246" height="27" decoding="async" alt="Part of the page: Signed in as Vik Viewer (viewer).">
-      <img src="/home/vik-draft.webp" width="560" height="318" decoding="async" alt="Another part of the same page: a green message says Draft saved, above Sam&rsquo;s draft, Spring reading list.">
-    </div>
-    <ol class="proof-steps">
-      <li><h3>He signs in as a viewer</h3><p>Viewers can read drafts. They shouldn&rsquo;t be able to change one.</p></li>
-      <li><h3>He presses Edit anyway</h3><p>The form opens, so he adds a few words and saves.</p></li>
-      <li><h3>The app lets him</h3><p>It says the draft is saved. When he goes back to check, his words are still there.</p></li>
-    </ol>
   </div>
-  <p class="proof-note">This is a real run on Inkwell, a made-up publishing app we test with. We planted the fault, and the whole run took under two minutes. <a href="/watch-a-run/">Step through a run on this website</a></p>
+  <p class="proof-note">These are real runs on made-up sites. We planted each problem and didn&rsquo;t tell the visitor. An automatic accessibility check found nothing wrong on the shop, clinic or charity page. <a href="/watch-a-run/">Step through a whole run</a></p>
 </section>
 
 <section class="band" aria-labelledby="why-heading">
-  <h2 id="why-heading" class="u-title">Questions your tests might not ask</h2>
-  <p class="band-lede">A script follows the steps you wrote down. A persona, which is our name for a made-up user, finds its own way through, and each one gets stuck on different things.</p>
-  <dl class="asks">
-    <div><dt>Can people change what they shouldn&rsquo;t?</dt><dd>Vik, a viewer, tries the buttons and addresses that aren&rsquo;t meant for him.</dd></div>
-    <div><dt>Does it work without a mouse?</dt><dd>Kit uses only the keyboard, and runs into menus that won&rsquo;t close and buttons that Tab skips.</dd></div>
-    <div><dt>What happens when the text is bigger?</dt><dd>Ivy reads on a phone with the text at twice its size, where buttons start to overlap.</dd></div>
-    <div><dt>Does it make sense to someone new?</dt><dd>Alex has never heard of you, and gives your site five minutes to explain itself.</dd></div>
-  </dl>
-  <p class="band-more"><a href="/personas/">Meet all eleven personas</a></p>
+  <h2 id="why-heading" class="u-title">Your tests only check what you thought of</h2>
+  <p class="band-lede">A test script follows the steps you wrote down. Our visitors, which we call personas, each have a job to do and find their own way through. Kit never touches a mouse, Ivy needs big text, Alex has never heard of you and Vik tries doors that should be locked.</p>
+  <p class="band-more"><a href="/personas/">Meet all eleven</a></p>
 </section>
 
 <section class="band" aria-labelledby="how-heading">
   <h2 id="how-heading" class="u-title">How it works</h2>
   <ol class="how">
-    <li><h3>Pick a user and a job</h3><p>Take a ready-made persona or write your own, then give it something to do, such as renewing a loan.</p></li>
+    <li><h3>Pick a user and a job</h3><p>Take a ready-made visitor or write your own, then give it something to do, such as renewing a loan.</p></li>
     <li><h3>Let it try</h3><p>An AI model reads each page and decides what to do next, in Chrome or Firefox. On a live site, read-only mode stops it posting forms.</p></li>
     <li><h3>Check what it found</h3><p>Every finding comes with its steps, a screenshot and what the persona made of it. You confirm or reject each one, then share the report.</p></li>
   </ol>
