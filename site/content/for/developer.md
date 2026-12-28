@@ -15,7 +15,7 @@ next:
 
 ## Install
 
-You need Go 1.27.1 or later. `dummyrun` plays a persona, and `dummyrun-otel` sends the run to any OpenTelemetry backend.
+You need Go 1.27.5 or later. `dummyrun` plays a persona, and `dummyrun-otel` sends the run to any OpenTelemetry backend.
 
 ```sh
 go install github.com/dummy-run/dummy-run/cmd/dummyrun@latest
