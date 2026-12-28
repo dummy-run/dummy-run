@@ -5,6 +5,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-28
+
 ### Security
 - The read-only policy and the list of allowed hosts now cover every kind of request we know a page can make in `run`, `try` and `a11y`, including those from shared and service workers, WebSockets, new windows and pages that are closing. Before, some of these weren't checked. A small extension the engine adds to the browser's temporary profile enforces the rules, and a browser that can't load it isn't used (code: `internal/bidi/guard.go`, `internal/egress/rules.go`).
 - Every connection a browser makes, `localhost` included, now goes through a proxy inside the engine. It checks the address of each host as it connects, so a name that changes its address during a run can't lead to an internal one. Cloud metadata addresses are always refused unless the target names one. WebRTC, WebTransport, HTTP/3 and the browser's own sign-in chooser (FedCM) are off (code: `internal/egress/`).
