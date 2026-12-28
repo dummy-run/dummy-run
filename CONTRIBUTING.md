@@ -61,8 +61,8 @@ through `DUMMYRUN_FIREFOX`, and Chrome through `DUMMYRUN_CHROMEDRIVER` and `DUMM
 DUMMYRUN_BROWSERS=chrome bin/browser-tests all
 ```
 
-That runs every package whose tests open a browser, except the benchmark, which has
-[its own command](docs/ENGINE.md#check-the-sweep-against-known-problems). For one part, use `a11y-1`, `a11y-2`, `a11y-3`, `runner` or
+That runs every package whose tests open a browser, except the benchmark. That has its own
+command, under "Check the sweep against known problems" in the [engine guide](docs/ENGINE.md). For one part, use `a11y-1`, `a11y-2`, `a11y-3`, `runner` or
 `rest` in place of `all`. It ends with the tests that were skipped, most often because a tool such as lychee isn't
 installed.
 
