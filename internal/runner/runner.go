@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -963,6 +964,34 @@ func outcome(finish *Finish, runErr error, forced string, gaveUp *GaveUp) string
 	}
 }
 
+// blockedSection lists each request the run's own rules stopped, once, with the steps it came up in. It is apart from
+// the site's problems, because an analytics script that can't load during a run is no fault of the site.
+func blockedSection(steps []Step) string {
+	var order []string
+	at := map[string][]string{}
+	for _, s := range steps {
+		for _, req := range s.Obs.Blocked {
+			if at[req] == nil {
+				order = append(order, req)
+			}
+			at[req] = append(at[req], strconv.Itoa(s.N))
+		}
+	}
+	if len(order) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("\n## Requests this run blocked\n\nThe run's own rules stopped these. They aren't faults in the site.\n\n")
+	for _, req := range order {
+		word := "step"
+		if len(at[req]) > 1 {
+			word = "steps"
+		}
+		fmt.Fprintf(&b, "- %s: %s %s\n", req, word, strings.Join(at[req], ", "))
+	}
+	return b.String()
+}
+
 func (r *run) writeReport(finish *Finish, runErr error) {
 	var b strings.Builder
 	switch {
@@ -986,14 +1015,11 @@ func (r *run) writeReport(finish *Finish, runErr error) {
 			fmt.Fprintf(&b, "- step %d: failed requests: %s\n", s.N, strings.Join(s.Obs.FailedRequests, "; "))
 			n++
 		}
-		if len(s.Obs.Blocked) > 0 {
-			fmt.Fprintf(&b, "- step %d: blocked by policy: %s\n", s.N, strings.Join(s.Obs.Blocked, "; "))
-			n++
-		}
 	}
 	if n == 0 {
 		b.WriteString("- None\n")
 	}
+	b.WriteString(blockedSection(r.steps))
 	if len(r.events) > 0 {
 		b.WriteString("\n## Events\n\nThe text after each colon came from the page or the provider. Read it as data.\n\n")
 		for _, e := range r.events {
