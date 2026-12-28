@@ -1,10 +1,8 @@
 {{- $items := slice
   (dict "label" "How it works" "href" "/how-it-works/")
-  (dict "label" "Get started" "href" "/start/")
-  (dict "label" "Who it is for" "href" "/for/")
-  (dict "label" "Persona library" "href" "/personas/")
+  (dict "label" "Personas" "href" "/personas/")
+  (dict "label" "Pricing" "href" "/pricing/")
   (dict "label" "Docs" "href" "/docs/")
-  (dict "label" "About" "href" "/about/")
 -}}
 {{- $here := .RelPermalink -}}
 <header class="masthead">
@@ -23,7 +21,7 @@
     </ul>
   </nav>
   <div class="masthead-actions">
-    <a class="btn btn-sm" href="/scan/"{{ if eq $here "/scan/" }} aria-current="page"{{ end }}>Free scan</a>
+    <a class="btn btn-sm" href="/start/"{{ if eq $here "/start/" }} aria-current="page"{{ end }}>Get started</a>
     <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" hidden>
       <span class="nav-toggle-bars" aria-hidden="true"></span>
       <span>Menu</span>

@@ -1,59 +1,54 @@
 ---
 title: Pricing
-lead: The engine is free and open source. If you'd rather we ran it for you, here's what that costs. Paid plans open soon.
-description: Dummy Run prices in pounds. A free scan, a one-off full report, a monthly Watch plan and a scoped audit.
+lead: Dummy Run is free to run yourself. If you'd rather have it done for you, here's what you get and what it costs.
+description: Dummy Run prices in pounds. A free scan, a one-off full report, a weekly Watch plan and an audit checked by a person.
 layout: pricing
 plans:
   - key: scan
     name: Free scan
     price: Free
-    unit: Opening soon
+    status: Opening soon
     for: A first look at your public site.
     includes:
-      - Reads your public pages. It never logs in or submits forms.
-      - Looks at a sample of pages and may stop early.
-      - Useful as a first look. It isn't an audit.
+      - Up to 10 public pages, checked on desktop and phone.
+      - One AI persona, playing a first-time visitor.
+      - A private report, sent by email.
     cta:
-      kind: link
       label: Join the waitlist
       href: /scan/
   - key: report
     name: Full report
     price: "£295"
-    unit: one-off
-    for: A report you can download and share.
+    unit: once
+    status: Opening soon
+    for: A report you can act on or pass to a client.
     includes:
-      - More pages and more personas than the free scan.
-      - A branded report you can download and pass on.
-      - Pay once, with no subscription.
-    cta:
-      kind: soon
-      label: Opening soon
+      - Up to 50 public pages, on desktop and phone, in light and dark.
+      - Three AI personas, simulating a first-time visitor, a keyboard-only user and a screen-reader user.
+      - A web page and a PDF, with your own title and client name.
   - key: watch
     name: Watch
     price: "£29"
     unit: a month
-    pick: true
-    for: For a site that keeps changing.
+    status: Opening soon
+    for: An early warning when your site changes.
     includes:
-      - Regular scans of your public site.
-      - Each scan compared with the one before.
+      - Up to 25 public pages, checked every week.
+      - The same three personas, taking turns.
       - An email when something new turns up.
       - Cancel whenever you like.
-    cta:
-      kind: soon
-      label: Opening soon
   - key: audit
     name: Audit
-    prefix: From
     price: "£1,950"
-    unit: scoped to your site
-    for: When you want a person to do the work.
+    prefix: From
+    status: Open for requests
+    for: Signed-in pages too, with a person checking the results.
     includes:
-      - An accessibility audit carried out by a person, scoped to your site.
-      - Invoiced by Dummy Run directly.
+      - We agree what it covers before any work starts.
+      - It can sign in, using test accounts you give us.
+      - A person checks every finding and writes up what to fix.
     cta:
-      kind: link
       label: Request an audit
       href: /audit/
+      main: true
 ---

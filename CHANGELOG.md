@@ -5,6 +5,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- The home page at dummyrun.dev is shorter and opens with a real run, where a user who may only read changes somebody else's draft. It then shows the questions a persona answers, how a run works and the three ways to get one: run it yourself, have us run it, or have us run it and check it.
+- The pricing page says how many pages and personas each plan covers. The audit page now describes an audit as it's done: personas try the journeys you choose, and a person checks every finding. The free scan page has one sign-up form instead of two.
+- Pricing is in the site's menu, and the main button is Get started. The footer has fewer links.
+
 ## [0.2.0] - 2026-12-28
 
 ### Security
