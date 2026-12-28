@@ -61,7 +61,7 @@ func TestUnknownChoicesAreRefused(t *testing.T) {
 	for path, form := range map[string]url.Values{
 		"/shop/order": {"tea": {"coffee"}}, "/clinic/book": {"slot": {"midnight"}}, "/rescue/give": {"amount": {"1000"}},
 	} {
-		r := httptest.NewRequest("POST", path, strings.NewReader(form.Encode()))
+		r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(form.Encode()))
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		w := httptest.NewRecorder()
 		NewHandler(false).ServeHTTP(w, r)

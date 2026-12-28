@@ -17,7 +17,7 @@ next:
 
 {{< spot "shop" >}}
 
-That was a real run on a made-up site, with a problem we planted. [See the other three](/#proof-heading).
+That was a real run on a made-up site, with a problem we planted. [See the other three](/).
 
 ## Beside your scripted suite {#scripted-suite}
 

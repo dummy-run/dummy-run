@@ -17,7 +17,7 @@ next:
 
 {{< spot "clinic" >}}
 
-That was a real run on a made-up site, with a problem we planted. [See the other three](/#proof-heading).
+That was a real run on a made-up site, with a problem we planted. [See the other three](/).
 
 ## Friction, with the screenshot
 
